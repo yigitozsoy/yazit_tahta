@@ -20,11 +20,13 @@ class NoteTitle(QLineEdit):
         self.textChanged.connect(self._fit)
         self._fit()
 
-    def _fit(self, *_):
+    def natural_width(self):
         fm = self.fontMetrics()
         txt = self.text() or self.placeholderText()
-        w = fm.horizontalAdvance(txt) + 36
-        self.setFixedWidth(max(self.MIN_W, min(self.MAX_W, w)))
+        return max(self.MIN_W, min(self.MAX_W, fm.horizontalAdvance(txt) + 36))
+
+    def _fit(self, *_):
+        self.setFixedWidth(min(self.natural_width(), getattr(self, "limit", 10 ** 6)))
 
     def setPlaceholderText(self, text):
         super().setPlaceholderText(text)
@@ -93,6 +95,7 @@ class TitleBar(QWidget):
     theme_clicked = pyqtSignal()
     pin_clicked = pyqtSignal()
     panel_clicked = pyqtSignal()
+    inspector_clicked = pyqtSignal()
     title_edited = pyqtSignal(str)
     minimize = pyqtSignal()
     maximize = pyqtSignal()
@@ -109,7 +112,15 @@ class TitleBar(QWidget):
         lay.setContentsMargins(12, 0, 0, 0)
         lay.setSpacing(4)
 
+        self.mac = False
+        from .macui import TrafficLights
+        self.lights = TrafficLights(self)
+        self.lights.close.connect(self.close.emit)
+        self.lights.minimize.connect(self.minimize.emit)
+        self.lights.maximize.connect(self.maximize.emit)
+        self.lights.hide()
         brand = QWidget(self)
+        self.brand = brand
         bl = QHBoxLayout(brand)
         bl.setContentsMargins(8, 0, 4, 0)
         bl.setSpacing(5)
@@ -119,24 +130,26 @@ class TitleBar(QWidget):
         self.wordmark = QLabel(t("app_name"))
         self.wordmark.setObjectName("Wordmark")
         bl.addWidget(self.wordmark)
-        lay.addWidget(brand)
         self.btn_prefs = IconButton("more_horiz", t("preferences"), 36, 24)
         self.btn_prefs.clicked.connect(self.prefs_clicked.emit)
-        box = QHBoxLayout()
+        self.prefs_box = QWidget(self)
+        box = QHBoxLayout(self.prefs_box)
         box.setContentsMargins(0, 6, 0, 0)  # "yazıt" küçük harflerinin görsel ortasıyla hizalı
         box.addWidget(self.btn_prefs)
-        lay.addLayout(box)
-
-        lay.addStretch(1)
+        # Mac görünümünde başlığın ortasına araçlar gelir (macui.ToolStrip, MainWindow koyar)
+        self.tool_slot = QWidget(self)
+        self.tool_slot.setObjectName("MacToolSlot")
+        sl = QHBoxLayout(self.tool_slot)
+        sl.setContentsMargins(0, 0, 0, 0)
+        self.tool_slot.hide()
         self.title = NoteTitle(self)
         self.title.setObjectName("NoteTitle")
         self.title.setFixedHeight(32)
         self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.title.setToolTip(t("rename_tip"))
         self.title.editingFinished.connect(self._title_done)
+        self.title.textChanged.connect(lambda _t: self.mac and self.fit_actions())
         self.title.returnPressed.connect(lambda: self.title.clearFocus())
-        lay.addWidget(self.title, 0)
-        lay.addStretch(1)
 
         self.btn_research = IconButton("research", t("rs_mode_tip"), 40, 22, checkable=True)
         self.btn_research.clicked.connect(self.research.emit)
@@ -154,17 +167,122 @@ class TitleBar(QWidget):
         self.btn_pin.clicked.connect(self.pin_clicked.emit)
         self.btn_panel = IconButton("queue", t("toggle_panel"), 40, 22, checkable=True)
         self.btn_panel.clicked.connect(self.panel_clicked.emit)
-        for b in (self.btn_research, self.btn_new, self.btn_cap, self.btn_rec, self.btn_ann, self.btn_theme,
-                  self.btn_pin, self.btn_panel):
-            lay.addWidget(b)
-        lay.addSpacing(10)
+        self.btn_insp = IconButton("side_right", t("ins_toggle"), 40, 22, checkable=True)
+        self.btn_insp.clicked.connect(self.inspector_clicked.emit)
+        self.btn_insp.hide()
         self.btn_min = self._win_btn("win_min", "WinBtn", self.minimize)
         self.btn_max = self._win_btn("win_max", "WinBtn", self.maximize)
         self.btn_close = self._win_btn("close", "WinClose", self.close)
-        for b in (self.btn_min, self.btn_max, self.btn_close):
-            lay.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
+        self._arrange()
         self.update_theme_icon()
         theme.changed.connect(lambda _: self.update_theme_icon())
+
+    def actions(self):
+        return [self.btn_research, self.btn_new, self.btn_cap, self.btn_rec, self.btn_ann, self.btn_theme,
+                self.btn_pin]
+
+    def set_mac(self, on):
+        """Mac görünümü: solda trafik ışıkları + kenar çubuğu düğmesi + başlık, ortada araçlar, sağda işlemler."""
+        on = bool(on)
+        if on == self.mac:
+            return
+        self.mac = on
+        self._arrange()
+
+    # dar pencerede Mac başlığında önce bunlar gizlenir (soldaki önce); kısayolları / menüleri yine çalışır
+    OPTIONAL = ("btn_theme", "btn_pin", "btn_ann", "btn_rec", "btn_new", "btn_cap")
+
+    def fit_actions(self):
+        """Mac başlığı: araçlar + işlemler sığmıyorsa not başlığı kısalır, az kullanılan işlem düğmeleri gizlenir."""
+        opt = [getattr(self, n) for n in self.OPTIONAL]
+        research = self.btn_research.isChecked()
+        if not self.mac:
+            self.title.limit = 10 ** 6
+            self.title._fit()
+            for b in opt:
+                b.setVisible(not (b is self.btn_new and research))
+            return
+        m = self.layout().contentsMargins()
+        fixed = [self.lights, self.btn_panel, self.tool_slot, self.prefs_box, self.btn_insp] + [
+            b for b in self.actions() if b not in opt]
+        need = m.left() + m.right() + 14 + 24          # aralıklar + iki esnek boşluğun en azı
+        need += sum((w.sizeHint().width() if w is self.tool_slot else w.width()) + 2
+                    for w in fixed if not w.isHidden())
+        room = self.width() - need
+        nat = self.title.natural_width()
+        tw = max(90, min(nat, room - 120))       # başlığa önce yer (en az 90), sonra düğmeler
+        room -= tw
+        keep = []
+        for b in reversed(opt):          # önce ekran alıntısı, yeni not, kayıt, ekrana çiz, iğnele, tema sığar
+            if b is self.btn_new and research:
+                continue
+            if room >= b.width() + 2:
+                room -= b.width() + 2
+                keep.append(b)
+        for b in opt:
+            b.setVisible(b in keep)
+        if room > 0 and tw < nat:
+            tw = min(nat, tw + room)
+        self.title.limit = tw
+        self.title._fit()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        if self.mac:
+            self.fit_actions()
+
+    def _arrange(self):
+        lay = self.layout()
+        while lay.count():
+            lay.takeAt(0)
+        mac = self.mac
+        for w in (self.lights, self.tool_slot, self.btn_insp):
+            w.setVisible(mac)
+        for w in (self.brand, self.btn_min, self.btn_max, self.btn_close):
+            w.setVisible(not mac)
+        size, ic = (32, 18) if mac else (40, 22)
+        for b in self.actions() + [self.btn_panel, self.btn_insp]:
+            b.setFixedSize(size, size)
+            b._icon_size = ic if b is not self.btn_pin else ic - 1
+            b.set_icon_name(b._ticon[0])
+        from .macui import restyle
+        for b in self.actions() + [self.btn_panel, self.btn_insp, self.btn_prefs]:
+            restyle(b, "MacTool" if mac else "IconBtn")
+        self.btn_panel.set_icon_name("side_left" if mac else "queue")
+        self.btn_prefs.setFixedSize(32 if mac else 36, 32 if mac else 36)
+        self.prefs_box.layout().setContentsMargins(0, 0 if mac else 6, 0, 0)
+        self.setFixedHeight(52 if mac else self.HEIGHT)
+        self.title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter if mac
+                                else Qt.AlignmentFlag.AlignCenter)
+        if mac:
+            lay.setContentsMargins(14, 0, 10, 0)
+            lay.setSpacing(2)
+            lay.addWidget(self.lights)
+            lay.addSpacing(10)
+            lay.addWidget(self.btn_panel)
+            lay.addSpacing(4)
+            lay.addWidget(self.title, 0)
+            lay.addStretch(1)
+            lay.addWidget(self.tool_slot, 0)
+            lay.addStretch(1)
+            for b in self.actions():
+                lay.addWidget(b)
+            lay.addWidget(self.prefs_box)
+            lay.addWidget(self.btn_insp)
+        else:
+            lay.setContentsMargins(12, 0, 0, 0)
+            lay.setSpacing(4)
+            lay.addWidget(self.brand)
+            lay.addWidget(self.prefs_box)
+            lay.addStretch(1)
+            lay.addWidget(self.title, 0)
+            lay.addStretch(1)
+            for b in self.actions() + [self.btn_panel]:
+                lay.addWidget(b)
+            lay.addSpacing(10)
+            for b in (self.btn_min, self.btn_max, self.btn_close):
+                lay.addWidget(b, 0, Qt.AlignmentFlag.AlignTop)
+        self.fit_actions()
 
     def _title_done(self):
         if self.title.editing() or self.title.hasFocus():
@@ -181,7 +299,9 @@ class TitleBar(QWidget):
         self.btn_ann.setToolTip(t("annotate_tip") + (f" ({ann})" if ann else ""))
 
     def is_drag_area(self, widget):
-        return widget is self or widget is None or widget is self.wordmark or widget is self.logo
+        return (widget is self or widget is None or widget is self.wordmark or widget is self.logo
+                or widget is self.tool_slot or widget is self.prefs_box
+                or (widget is not None and widget.objectName() == "MacToolStrip"))
 
     def _win_btn(self, icon_name, obj, sig):
         b = QToolButton(self)

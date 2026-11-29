@@ -241,6 +241,10 @@ class PrefsDialog(ThemedDialog):
         self.c_theme = _combo([(v, variant_label(v)) for v in VARIANTS], current_variant())
         self.c_theme.currentIndexChanged.connect(lambda: theme.apply(self.c_theme.currentData()))
         lay.addWidget(_row(t("theme"), self.c_theme))
+        from .macui import STYLES, ui_style, set_ui_style
+        self.c_ui = _combo([(k, t("ui_" + k)) for k in STYLES], ui_style())
+        self.c_ui.currentIndexChanged.connect(lambda: set_ui_style(self.c_ui.currentData()))
+        lay.addWidget(_row(t("ui_style"), self.c_ui, t("ui_style_sub")))
         from .shelf import RTHEMES, rtheme
         self.c_rtheme = _combo([(k, t("rt_" + k)) for k in RTHEMES], rtheme())
         self.c_rtheme.currentIndexChanged.connect(self._research_theme)

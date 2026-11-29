@@ -425,6 +425,7 @@ class Board(QGraphicsView):
         from .selbar import SelectionBar
         self.toast_label = Toast(self)
         self.selbar = SelectionBar(self)
+        self.selbar_enabled = True     # Mac görünümünde kapalı: seçimin ayarları sağdaki denetçide (inspector.py)
         from .retouch import RetouchBar
         self.retouch_bar = RetouchBar(self)
         self.zoom_changed.connect(lambda _z: self._update_selbar())
@@ -556,7 +557,7 @@ class Board(QGraphicsView):
         sc = self.scene()
         sel = [it for it in self.selected() if it.isVisible()] if sc else []
         self.viewport().update()     # döndürme tutamacı (drawForeground) yeni yerinde çizilsin
-        if not sel or self._drag_items is not None or self._mode in ("imgresize", "rotate") \
+        if not self.selbar_enabled or not sel or self._drag_items is not None or self._mode in ("imgresize", "rotate") \
                 or self.editing_text() is not None or self._crop is not None or self._retouch is not None:
             bar.hide()
             return
@@ -1853,6 +1854,58 @@ class Board(QGraphicsView):
             fn(it)
             ch.append((it, before, I.geo_state(it)))
         self.push(GeoCmd(ch, text))
+        self._update_selbar()
+
+    # ------------------------------------------------------------ denetçi (Mac görünümü): sayıyla konum / boyut
+    def selection_bounds(self):
+        """Seçimin sahnedeki kutusu (gizli / kilitli olanlar dahil değil) ya da None."""
+        items = [it for it in self.selected() if it.isVisible()]
+        return A.bounds([I.exact_rect(it) for it in items]) if items else None
+
+    def move_selection_to(self, x=None, y=None):
+        r = self.selection_bounds()
+        items = [it for it in self.selected() if it.isVisible() and not I.is_locked(it)]
+        if r is None or not items:
+            return
+        d = QPointF((x - r.left()) if x is not None else 0.0, (y - r.top()) if y is not None else 0.0)
+        if abs(d.x()) < 1e-6 and abs(d.y()) < 1e-6:
+            return
+        ch = [(it, (it.pos(), it.scale()), (it.pos() + d, it.scale())) for it in items]
+        for it in items:
+            it.setPos(it.pos() + d)
+        self.push(TransformCmd(ch, "move"))
+        self._update_selbar()
+
+    def resize_selection_to(self, w=None, h=None):
+        """En-boy oranı korunur (nesnelerin ölçeği tek sayı): sol üst köşe yerinde kalır."""
+        r = self.selection_bounds()
+        items = [it for it in self.selected() if it.isVisible() and not I.is_locked(it)]
+        if r is None or not items or r.width() < 1e-6 or r.height() < 1e-6:
+            return
+        k = (w / r.width()) if w is not None else (h / r.height()) if h is not None else 1.0
+        k = max(0.02, min(50.0, k))
+        if abs(k - 1) < 1e-4:
+            return
+        o = r.topLeft()
+        ch = []
+        for it in items:
+            pos = o + (it.pos() - o) * k
+            ch.append((it, (it.pos(), it.scale()), (pos, it.scale() * k)))
+            it.setPos(pos)
+            it.setScale(it.scale() * k)
+        self.push(TransformCmd(ch, "size"))
+        self._update_selbar()
+
+    def set_rotation(self, deg):
+        self._geo_change(lambda it: I.set_geom(it, deg, *I.geom(it)[1:]), "rotate")
+
+    def set_stroke_width(self, items, w, olds=None):
+        """Seçili çizgilerin kalınlığı (denetçinin kaydırıcısı): tek geri al adımı."""
+        items = [it for it in items if isinstance(it, I.StrokeItem)]
+        olds = olds if olds is not None else [it.width for it in items]
+        if not items or all(abs(o - w) < 1e-6 for o in olds):
+            return
+        self.push(AttrCmd(items, I.set_stroke_width, olds, [w] * len(items), "width"))
         self._update_selbar()
 
     def rotate_selection(self, deg):

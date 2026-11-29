@@ -832,6 +832,16 @@ class NotesPanel(QWidget):
         title.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         title.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         head.addWidget(title)
+        self.title_tab = title
+        # Mac görünümü: başlık yerine bölmeli seçici [Notlar | Katmanlar] (set_mac)
+        from .macui import Segmented
+        self.seg = Segmented([("notes", t("notes")), ("layers", t("layers"))])
+        self.seg.setFixedWidth(176)
+        self.seg.changed.connect(self.set_tab)
+        self.seg.hide()
+        head.addWidget(self.seg)
+        self.mac = False
+        self._tab = "notes"
         head.addStretch(1)
         self.folder_btn = IconButton("create_new_folder", t("new_folder"), 36, 21)
         self.folder_btn.clicked.connect(lambda: self.new_folder())
@@ -894,7 +904,44 @@ class NotesPanel(QWidget):
         theme.changed.connect(lambda _: self._head_icon())
 
     def layers_open(self):
+        if self.mac:
+            return self._tab == "layers"
         return bool(self.layers_box is not None and self._layers_open)
+
+    def set_mac(self, on):
+        """Mac görünümü: solda, notlar ve katmanlar ayrı sekmelerde (bölmeli seçici)."""
+        on = bool(on)
+        if on == self.mac or self.layers_box is None:
+            return
+        self.mac = on
+        self.title_tab.setVisible(not on)
+        self.seg.setVisible(on)
+        self.layers_head.setVisible(not on)
+        self.setFixedWidth(272 if on else 284)
+        if on:
+            self.layers.setVisible(True)
+            self.layers_box.setMinimumHeight(0)
+            self.layers_box.setMaximumHeight(16777215)
+            self.split.setHandleWidth(0)
+            self.set_tab(prefs.get("mac_side_tab", "notes"), save=False)
+        else:
+            self.list.show()
+            self.layers_box.show()
+            self.split.setHandleWidth(9)
+            o, self._layers_open = self._layers_open, None
+            self.set_layers_open(bool(o), save=False)
+
+    def set_tab(self, tab, save=True):
+        tab = tab if tab in ("notes", "layers") else "notes"
+        self._tab = tab
+        self.seg.set_current(tab)
+        if self.mac:
+            self.list.setVisible(tab == "notes")
+            self.layers_box.setVisible(tab == "layers")
+            self.folder_btn.setVisible(tab == "notes")
+            self.add_btn.setVisible(tab == "notes")
+        if save:
+            prefs.set("mac_side_tab", tab)
 
     def _head_icon(self):
         if self.layers_box is not None:
@@ -903,6 +950,9 @@ class NotesPanel(QWidget):
 
     def set_layers_open(self, on, save=True):
         if self.layers_box is None:
+            return
+        if self.mac:
+            self.set_tab("layers" if on else "notes")
             return
         on = bool(on)
         if on == self._layers_open:

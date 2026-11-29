@@ -92,6 +92,9 @@ DEFAULTS = {
     "language": "tr",
     "theme": "amoled",
     "research_theme": "yazit",      # araştırma modu: yazit | kamuflaj (yigitozsoy.net) | soft (pastel)
+    "ui_style": "windows",          # arayüz: windows | mac (macui.py: trafik ışıkları, araçlar başlıkta, denetçi)
+    "inspector_open": True,         # Mac görünümünde sağdaki denetçi
+    "mac_side_tab": "notes",        # Mac görünümünde sol kenar çubuğunun sekmesi: notes | layers
     "accent": "gray",
     "grid": "dots",                 # dots | lines | none
     "save_format": "png",           # Ctrl+S biçimi: png | jpg | pdf

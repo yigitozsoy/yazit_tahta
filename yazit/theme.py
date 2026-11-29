@@ -324,7 +324,69 @@ QDialog QPushButton {{
     padding: 7px 16px; font-weight: 500; min-width: 64px;
 }}
 QDialog QPushButton:hover {{ background: {c['surface_hover']}; }}
+""" + mac_stylesheet(c, dark)
+
+
+def _mix(a, b, k):
+    """İki #hex rengi karıştırır (k: b'nin payı)."""
+    from PyQt6.QtGui import QColor
+    x, y = QColor(a), QColor(b)
+    return QColor(round(x.red() + (y.red() - x.red()) * k), round(x.green() + (y.green() - x.green()) * k),
+                  round(x.blue() + (y.blue() - x.blue()) * k)).name()
+
+
+def mac_stylesheet(c, dark):
+    """Mac görünümünün parçaları (macui.py, inspector.py) + Mac açıkken kenar çubuğu / başlık rengi."""
+    side = _mix(c['bg'], c['text'], 0.055 if dark else 0.035)        # kenar çubuğu / başlık: zeminden bir ton
+    strip = "rgba(255,255,255,0.06)" if dark else "rgba(0,0,0,0.045)"
+    seg_on = c['surface_hover'] if dark else "#ffffff"
+    out = f"""
+QToolButton#MacTool {{ background: transparent; border: none; border-radius: 6px; padding: 0px; }}
+QToolButton#MacTool:hover {{ background: {c['hover']}; }}
+QToolButton#MacTool:pressed {{ background: {c['pressed']}; }}
+QToolButton#MacTool:checked {{ background: {c['selected']}; }}
+QToolButton#MacTool:disabled {{ background: transparent; }}
+#MacToolStrip {{ background: {strip}; border-radius: 9px; }}
+#MacVSep {{ background: {c['divider']}; }}
+#MacOptions {{ background: {c['bg']}; border-bottom: 1px solid {c['divider']}; }}
+#MacOptTitle {{ font-size: 12px; font-weight: 600; color: {c['text']}; }}
+#MacOptMuted {{ font-size: 12px; color: {c['text3']}; }}
+#MacStatus {{ background: {side}; }}
+#MacStatusText {{ font-size: 11.5px; color: {c['text2']}; }}
+QPushButton#MacZoom {{ background: transparent; border: none; border-radius: 5px; padding: 1px 6px;
+    font-size: 11.5px; color: {c['text2']}; min-width: 38px; }}
+QPushButton#MacZoom:hover {{ background: {c['hover']}; color: {c['text']}; }}
+#Segmented {{ background: {strip}; border-radius: 8px; }}
+QPushButton#SegBtn {{ background: transparent; border: 1px solid transparent; border-radius: 6px;
+    padding: 3px 8px; font-size: 12px; font-weight: 500; color: {c['text2']}; }}
+QPushButton#SegBtn:hover {{ color: {c['text']}; }}
+QPushButton#SegBtn:checked {{ background: {seg_on}; color: {c['text']}; border: 1px solid {c['divider']}; }}
+#Inspector, #InsPage {{ background: {side}; }}
+#InsFoot {{ background: {side}; border-top: 1px solid {c['divider']}; }}
+#InsTitle {{ font-size: 14px; font-weight: 600; color: {c['text']}; }}
+#InsMuted {{ font-size: 12px; color: {c['text3']}; }}
+#InsSection {{ font-size: 11.5px; font-weight: 700; color: {c['text2']}; }}
+#InsLabel {{ font-size: 12px; color: {c['text2']}; }}
+#InsValue {{ font-size: 12px; font-weight: 600; color: {c['text']}; }}
+QLineEdit#InsSpin {{ background: {c['input_bg']}; color: {c['text']}; border: 1px solid {c['input_border']};
+    border-radius: 6px; padding: 3px 7px; font-size: 12px; selection-background-color: #3ea6ff; }}
+QLineEdit#InsSpin:focus {{ border: 1px solid {c['text3']}; }}
+#InsPrefix {{ color: {c['text3']}; font-size: 11.5px; background: transparent; }}
+QPushButton#InsBtn {{ background: {c['surface']}; color: {c['text']}; border: none; border-radius: 7px;
+    padding: 6px 10px; font-size: 12.5px; font-weight: 500; }}
+QPushButton#InsBtn:hover {{ background: {c['surface_hover']}; }}
 """
+    from .config import prefs as _p
+    if _p.get("ui_style", "windows") == "mac":
+        out += f"""
+#TitleBar {{ background: {side}; border-bottom: 1px solid {c['divider']}; }}
+#NotesPanel {{ background: {side}; }}
+QLineEdit#NoteTitle {{ border-radius: 6px; padding: 0px 8px; font-size: 13px; }}
+QMenu {{ border-radius: 9px; padding: 5px 0px; }}
+QMenu::item {{ padding: 6px 30px 6px 14px; }}
+QListView#NotesList::item {{ border-radius: 6px; }}
+"""
+    return out
 
 
 class ThemeManager(QObject):

@@ -69,6 +69,10 @@ yazit/
   canvas.py           Board (QGraphicsView): araçlar, fare/klavye, silgi, geri al komutları, render_scene,
                       hizala/diz/grupla/kilit/katman sırası, akıllı kılavuz (drawForeground), seçim çubuğu yerleşimi
   arrange.py          saf geometri: hizala, eşit dağıt, yan yana/alt alta/ızgara/çember, akıllı kılavuz payı
+  macui.py            Mac görünümü (prefs ui_style windows | mac): TrafficLights, ToolStrip (başlıktaki araçlar),
+                      OptionsBar (seçili araca göre satır), StatusBar, Segmented; bus.changed → MainWindow.apply_ui_style
+  inspector.py        denetçi (Mac görünümünde sağda; seçim çubuğunun yerini alır): konum / boyut / açı, renk, kalınlık,
+                      çizgi türü, dolgu, saydamlık, yazı, kırp / rötuş, tablo, grupla / katman / kilit / sil
   selbar.py           seçim çubuğu (seçimin üstünde; Board.avoid'e binmez): bağlama göre kırp / dolgu / yazı biçimi, döndür, saydamlık
   layers.py           Katmanlar paneli (NotesPanel'de notların altında, QSplitter; prefs layers_open / layers_split):
                       küçük resim, sürükle-sırala, gizle, kilitle
@@ -198,6 +202,17 @@ Alıntı / PNG: Resimler\yazit. Video: Videolar\yazit (`video_dir`).
   Kova da görselde aynı bölge kodunu kullanır. Damlalık (`picker`) görünümden 1 piksel alır, state.prev_tool'a döner.
 - **Çizgi türü (1.4)**: StrokeItem.dash solid | dash | dot | dashdot (kayıtta "ds"; `items.DASH_PATTERN`, kalınlığın katı,
   yuvarlak uç yüzünden boşluklar > 1). prefs dash; seçim varken `Board.apply_dash` seçili çizgilere uygular.
+- **Mac görünümü (3.7)**: prefs `ui_style` (Seçenekler › Görünüm › Arayüz; varsayılan windows), yeniden başlatmadan
+  (`macui.set_ui_style` → `MainWindow.apply_ui_style`). Parçalar ilk açılışta kurulur (`_build_mac`): ayrı, görünmeyen bir
+  `ToolBar(docked=True)` açılır, düğmeleri `groups()` / `take()` ile başlığa (`TitleBar.tool_slot`) ve araç satırına
+  taşınır; yüzen araç çubuğu yerinde kalır → geçiş yalnızca göster / gizle. Notlar paneli Mac'te solda, notlar /
+  katmanlar bölmeli sekmede (`NotesPanel.set_mac` / `set_tab`, prefs mac_side_tab); `Board.selbar_enabled` False →
+  seçim çubuğu yok, denetçi var (prefs inspector_open; pencere 1080 pikselden darsa eşik geçilince gizlenir, düğmeyle
+  açılır). Başlık dar pencerede not adını kısaltır, sonra tema / iğnele / ekrana çiz / kayıt / yeni not / alıntı
+  düğmelerini gizler (`TitleBar.fit_actions`). Denetçideki sayılar `Board.move_selection_to` / `resize_selection_to`
+  (tek ölçek: oran korunur, sol üst sabit) / `set_rotation` / `set_stroke_width` (items.set_stroke_width) → geri alınır.
+  QSS `theme.mac_stylesheet` (Mac açıkken kenar çubuğu / başlık zeminden bir ton koyu). Tuzak: stil sayfasıyla kenarlık
+  verilen düğmesiz QDoubleSpinBox'ın yazı alanı 1 piksele iniyor → denetçide `NumField` (QLineEdit + ön ek).
 - **Yan panel** uygulama açılınca hep açık (`sidebar_visible` yalnızca oturum içinde).
 - **Alıntı → yazıt** (`MainWindow.receive_image`): görsel gerçek boyutunda (1/dpr), seçili değil, görünüm
   `Board.fit_to` ile ona sığar, çizim aracı değilse kalem seçilir. Hiçbir şey seçili değilken notta tek görsel varsa

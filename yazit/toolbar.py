@@ -206,9 +206,11 @@ class ToolBar(QWidget):
     """board_fn(): işlemlerin uygulanacağı tuvali döndürür."""
     placed = pyqtSignal()
 
-    def __init__(self, parent, board_fn, extras=None):
+    def __init__(self, parent, board_fn, extras=None, docked=False):
         super().__init__(parent)
         self.board_fn = board_fn
+        # docked: Mac görünümü — düğmeler macui'de başlık çubuğuna / araç satırına taşınır, bu çubuk görünmez
+        self.docked = docked
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.vertical = False
         self._drag = None
@@ -232,6 +234,7 @@ class ToolBar(QWidget):
         b = IconButton("image", t("insert_image") + " (Ctrl+I) · Ctrl+V", 36, 20, obj="ToolBtn")
         b.clicked.connect(lambda: self.board_fn().insert_image_dialog())
         lay.addWidget(b)
+        self.image_btn = b
         self.table_btn = IconButton("table", t("insert_table"), 36, 20, obj="ToolBtn")
         self.table_btn.clicked.connect(self._table_menu)
         lay.addWidget(self.table_btn)
@@ -359,8 +362,24 @@ class ToolBar(QWidget):
         self.adjustSize()
         self.update()
 
+    def groups(self):
+        """Mac görünümü için düğme grupları: araçlar, renkler, kalınlık + çizgi türü, geri al / yinele."""
+        tb = self.tool_btns
+        return {"tools": [tb["select"], tb["pen"], tb["hl"], tb["laser"], tb["eraser"], self.shape_btn, tb["text"],
+                          self.image_btn, self.table_btn, self.formula_btn, tb["picker"], tb["fill"]],
+                "colors": self.swatches + [self.custom],
+                "width": [self.width_slider, self.dash_btn],
+                "history": [self.btn_undo, self.btn_redo]}
+
+    def take(self, w):
+        """Düğmeyi bu çubuğun düzeninden çıkarır (başka bir düzene eklenmek üzere)."""
+        self.layout().removeWidget(w)
+        return w
+
     def place(self, margin=None):
         """Ebeveynin içinde tercih edilen kenara yerleşir."""
+        if self.docked:
+            return
         if margin is not None:
             self.margin = margin
         par = self.parentWidget()
@@ -387,6 +406,8 @@ class ToolBar(QWidget):
         self.placed.emit()
 
     def contextMenuEvent(self, e):
+        if self.docked:
+            return
         m = QMenu(self)
         cur = prefs.get("toolbar_pos", "bottom")
         for pos in POSITIONS:
@@ -399,7 +420,7 @@ class ToolBar(QWidget):
         m.exec(e.globalPos())
 
     def mousePressEvent(self, e):
-        if e.button() == Qt.MouseButton.LeftButton:
+        if e.button() == Qt.MouseButton.LeftButton and not self.docked:
             self._drag = e.position().toPoint()
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             e.accept()
@@ -453,7 +474,7 @@ class ToolBar(QWidget):
     def _popup(self, m, btn):
         """Menüyü düğmenin yanında, araç çubuğunun dışına doğru açar."""
         r = btn.rect()
-        pos = prefs.get("toolbar_pos", "bottom")
+        pos = "top" if self.docked else prefs.get("toolbar_pos", "bottom")
         sh = m.sizeHint()
         if pos == "left":
             g = btn.mapToGlobal(QPoint(r.right() + 8, r.top()))
@@ -493,6 +514,8 @@ class ToolBar(QWidget):
         self._popup(m, self.dash_btn)
 
     def paintEvent(self, e):
+        if self.docked:
+            return
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)

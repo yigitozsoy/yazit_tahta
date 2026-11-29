@@ -1027,6 +1027,16 @@ def stroke_dash(it):
     return getattr(it, "dash", "solid")
 
 
+def set_stroke_width(it, w):
+    """Kalem / şekil kalınlığı (denetçi): yol kalınlığa bağlı olabilir (ok ucu, mühendislik şekilleri)."""
+    it.prepareGeometryChange()
+    it.width = max(0.5, min(60.0, float(w)))
+    it._bc = None
+    it.apply_style()
+    it.rebuild(smooth=True)
+    it.update()
+
+
 def set_dash(it, d):
     it.dash = d if d in DASHES else "solid"
     it.apply_style()

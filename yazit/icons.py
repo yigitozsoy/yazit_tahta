@@ -63,6 +63,11 @@ P = {
         'M5.5 18.5l1.8-1.8M16.7 7.3l1.8-1.8"/>'),
     "eraser": _s('<path d="M8.6 19.5L4.3 15.2a1.6 1.6 0 0 1 0-2.3l8.6-8.6a1.6 1.6 0 0 1 2.3 0l4.5 4.5a1.6 1.6 0 0 1 0 2.3'
                  'L11.1 19.5z"/><path d="M8.7 9l6.3 6.3"/><path d="M8.6 19.5H20"/>'),
+    # --- Mac görünümü (kenar çubuğu / denetçi düğmeleri, yakınlaştırma)
+    "side_left": _s('<rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M9.2 4.5v15"/>', "1.7"),
+    "side_right": _s('<rect x="3" y="4.5" width="18" height="15" rx="2.6"/><path d="M14.8 4.5v15"/>', "1.7"),
+    "minus": _s('<path d="M6 12h12"/>', "2"),
+    "plus": _s('<path d="M6 12h12M12 6v12"/>', "2"),
     "line": _s('<path d="M5 19L19 5"/>', "2.1"),
     "arrow": _s('<path d="M5 19L18.3 5.7"/><path d="M10 5h9v9"/>', "2.1"),
     "rect": _s('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/>'),

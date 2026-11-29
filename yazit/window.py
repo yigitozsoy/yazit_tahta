@@ -125,13 +125,26 @@ class MainWindow(QMainWindow):
         self.titlebar = TitleBar(root)
         v.addWidget(self.titlebar)
         self.modes = QStackedWidget(root)       # 0: çizim tahtası, 1: araştırma
+        # tahta sayfası: [notlar (Mac: solda)] | [araç satırı (Mac) / tuval] | [denetçi (Mac)] | [notlar (Windows)]
+        #                 + altta durum çubuğu (Mac)
         board_page = QWidget()
-        body = QHBoxLayout(board_page)
+        page_v = QVBoxLayout(board_page)
+        page_v.setContentsMargins(0, 0, 0, 0)
+        page_v.setSpacing(0)
+        body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(0)
+        self.body = body
+        page_v.addLayout(body, 1)
         self.area = BoardArea(root)
         self.board = self.area.board
-        body.addWidget(self.area, 1)
+        center = QWidget()
+        cv = QVBoxLayout(center)
+        cv.setContentsMargins(0, 0, 0, 0)
+        cv.setSpacing(0)
+        self.center_v = cv
+        cv.addWidget(self.area, 1)
+        body.addWidget(center, 1)
         self.panel_div = Divider(root, vertical=True)
         body.addWidget(self.panel_div)
         self.panel = NotesPanel(store, root)
@@ -139,6 +152,8 @@ class MainWindow(QMainWindow):
         self.layers = LayersPanel(self.board, self.panel)
         self.panel.set_layers(self.layers)
         body.addWidget(self.panel)
+        self.page_v = page_v
+        self.mac_ui = None          # Mac görünümü parçaları (ilk açılışta kurulur: _build_mac)
         self.modes.addWidget(board_page)
         from .research_view import ResearchView
         self.research = ResearchView()
@@ -161,6 +176,7 @@ class MainWindow(QMainWindow):
         tb.theme_clicked.connect(self.toggle_theme)
         tb.pin_clicked.connect(lambda: self.set_pinned(not prefs.get("pinned", False)))
         tb.panel_clicked.connect(lambda: self.set_panel(not self.panel.isVisible()))
+        tb.inspector_clicked.connect(lambda: self.set_inspector(not self.mac_ui["insp"].isVisible()))
         tb.title_edited.connect(self._title_edited)
         self.panel.open_page.connect(self.open_page)
         self.panel.new_page.connect(self.new_note)
@@ -187,6 +203,9 @@ class MainWindow(QMainWindow):
             sc.activated.connect(fn)
 
         self.set_panel(True, save=False)     # uygulama açılınca notlar paneli hep açık gelir
+        from . import macui
+        macui.bus.changed.connect(lambda _v: self.apply_ui_style())
+        self.apply_ui_style()
         self._restore_geometry()
         last = store.get(prefs.get("last_note"))
         pages = store.sorted()
@@ -222,6 +241,10 @@ class MainWindow(QMainWindow):
         tb.btn_research.setToolTip(t("rs_board_tip") if on else t("rs_mode_tip"))
         for b in (tb.btn_new, tb.btn_panel):
             b.setVisible(not on)
+        if self.mac_ui is not None and tb.mac:
+            tb.tool_slot.setVisible(not on)
+            tb.btn_insp.setVisible(not on)
+            tb.fit_actions()
         self._refresh_title()
 
     def open_research(self, folder):
@@ -439,6 +462,80 @@ class MainWindow(QMainWindow):
         if save:
             prefs.set("sidebar_visible", on)
 
+    # ============================================================ Mac görünümü
+    def _build_mac(self):
+        """Mac görünümünün parçaları: ayrı bir (görünmeyen) araç çubuğundan düğmeler başlığa / araç satırına
+        taşınır; yüzen araç çubuğu yerinde kalır, görünümler arasında geçiş yalnızca göster / gizle."""
+        from .macui import ToolStrip, OptionsBar, StatusBar
+        from .inspector import Inspector
+        holder = ToolBar(self.area, lambda: self.board, docked=True)
+        holder.hide()
+        strip = ToolStrip(holder, self.titlebar.tool_slot)
+        self.titlebar.tool_slot.layout().addWidget(strip)
+        opts = OptionsBar(holder)
+        self.center_v.insertWidget(0, opts)
+        insp = Inspector(self.board)
+        self.insp_div = Divider(self, vertical=True)
+        i = self.body.indexOf(self.panel_div)
+        self.body.insertWidget(i, self.insp_div)
+        self.body.insertWidget(i + 1, insp)
+        status = StatusBar(self)
+        self.status_div = Divider(self)
+        self.page_v.addWidget(self.status_div)
+        self.page_v.addWidget(status)
+        self.mac_ui = {"holder": holder, "strip": strip, "opts": opts, "insp": insp, "status": status}
+
+    def apply_ui_style(self):
+        """prefs ui_style: windows (yüzen araç çubuğu, sağda notlar, – □ ×) | mac (macui.py). Yeniden başlatmadan."""
+        from .macui import is_mac
+        mac = is_mac()
+        if mac and self.mac_ui is None:
+            self._build_mac()
+        if self.mac_ui is None:
+            self.titlebar.set_mac(False)
+            self._applied_mac = False
+            return
+        m = self.mac_ui
+        self.titlebar.set_mac(mac)
+        for w in (m["opts"], m["status"], self.status_div):
+            w.setVisible(mac)
+        self._narrow = self.width() < self.NARROW
+        self._show_inspector(mac and bool(prefs.get("inspector_open", True)) and not self._narrow)
+        self.area.toolbar.setVisible(not mac)
+        self.area.zoom_box.setVisible(not mac)
+        self.board.selbar_enabled = not mac
+        self.board._update_selbar()
+        # notlar paneli: Mac'te solda, Windows'ta sağda
+        for w in (self.panel, self.panel_div):
+            self.body.removeWidget(w)
+        if mac:
+            self.body.insertWidget(0, self.panel)
+            self.body.insertWidget(1, self.panel_div)
+        else:
+            self.body.addWidget(self.panel_div)
+            self.body.addWidget(self.panel)
+        self.panel.set_mac(mac)
+        if self.in_research():
+            self.titlebar.tool_slot.setVisible(False)
+            self.titlebar.btn_insp.setVisible(False)
+        if getattr(self, "_applied_mac", None) != mac:
+            self._applied_mac = mac
+            theme.apply()          # Mac stil sayfası eklemeleri (theme.stylesheet)
+
+    NARROW = 1080     # bu genişliğin altında denetçi kendiliğinden gizlenir (düğmeyle yine açılır)
+
+    def _show_inspector(self, on):
+        if self.mac_ui is None:
+            return
+        self.mac_ui["insp"].setVisible(on)
+        self.insp_div.setVisible(on)
+        self.titlebar.btn_insp.setChecked(on)
+
+    def set_inspector(self, on):
+        prefs.set("inspector_open", bool(on))
+        if self.mac_ui is not None and self.titlebar.mac:
+            self._show_inspector(bool(on))
+
     def toggle_theme(self):
         theme.apply("light" if current_name() == "dark" else "dark")
 
@@ -471,6 +568,11 @@ class MainWindow(QMainWindow):
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
+        if self.mac_ui is not None and self.titlebar.mac:
+            narrow = self.width() < self.NARROW
+            if narrow != getattr(self, "_narrow", narrow):     # yalnızca eşik geçilince
+                self._narrow = narrow
+                self._show_inspector(not narrow and bool(prefs.get("inspector_open", True)))
         if getattr(self, "console", None) is not None:
             self.console.reposition()
 
