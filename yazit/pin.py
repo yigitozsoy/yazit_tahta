@@ -210,7 +210,8 @@ class PinWindow(QWidget):
         return q
 
     def copy(self):
-        QApplication.clipboard().setPixmap(self.plain())
+        from .clipimg import set_image
+        set_image(self.plain())
         self._show_chip("✓ " + t("copied"))
 
     def ocr(self):

@@ -6,7 +6,7 @@ from datetime import datetime
 
 from PyQt6.QtCore import Qt, QObject, pyqtSignal, QRect, QPoint, QPointF, QTimer, QRectF
 from PyQt6.QtGui import QPainter, QColor, QPen, QGuiApplication, QCursor, QPainterPath, QFont
-from PyQt6.QtWidgets import QWidget, QHBoxLayout, QPushButton, QApplication, QLabel
+from PyQt6.QtWidgets import QWidget, QHBoxLayout, QPushButton, QLabel
 
 from . import icons
 from .config import prefs, snapshot_dir
@@ -222,7 +222,8 @@ class CaptureOverlay(QWidget):
         else:
             auto = bool(prefs.get("capture_autocopy", True))
             if auto:
-                QApplication.clipboard().setPixmap(self._plain(self.cropped()))
+                from .clipimg import set_image
+                set_image(self._plain(self.cropped()))
             self.bar.info.setText("✓ " + t("copied") if auto else "")
             self.bar.info.setVisible(auto)
         self.bar.adjustSize()
@@ -266,7 +267,8 @@ class CaptureOverlay(QWidget):
         self.ctrl.finish("ocr", self._plain(self.cropped()))
 
     def copy(self):
-        QApplication.clipboard().setPixmap(self._plain(self.cropped()))
+        from .clipimg import set_image      # resim + dosya: Gezgin'de (masaüstü / klasör) Ctrl+V dosya yapıştırır
+        set_image(self._plain(self.cropped()))
         self.ctrl.finish("copy", None)
 
     def save(self):

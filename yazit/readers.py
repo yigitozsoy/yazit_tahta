@@ -874,8 +874,8 @@ class PdfView(QScrollArea):
         img = self.region_image()
         if img is None or img.isNull():
             return False
-        from PyQt6.QtWidgets import QApplication
-        QApplication.clipboard().setImage(img)
+        from .clipimg import set_image
+        set_image(img, "yazıt görsel")
         return True
 
     def press(self, e):

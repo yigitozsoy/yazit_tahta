@@ -15,7 +15,7 @@ import os
 import time
 import uuid
 
-from PyQt6.QtCore import Qt, QPointF, QRectF, QRect, QSizeF, QTimer, pyqtSignal, QMimeData, QByteArray, QEvent
+from PyQt6.QtCore import Qt, QPointF, QRectF, QRect, QSizeF, QTimer, pyqtSignal, QByteArray, QEvent
 from PyQt6.QtGui import (QPainter, QColor, QPen, QPainterPath, QPainterPathStroker, QCursor, QPixmap, QImage,
                          QGuiApplication, QImageReader, QUndoCommand, QPolygonF)
 from PyQt6.QtWidgets import (QGraphicsView, QMenu, QApplication, QFileDialog, QWidgetAction, QWidget, QHBoxLayout,
@@ -2629,8 +2629,8 @@ class Board(QGraphicsView):
         if img is None:
             self.toast(t("nothing_to_copy"))
             return
-        md = QMimeData()
-        md.setImageData(img)
+        from .clipimg import mime_for      # resim + dosya: Gezgin'e Ctrl+V ile PNG olarak yapışır
+        md = mime_for(img, "yazıt")
         if sel and not only_image:
             data = [I.to_dict(it) for it in (items or sel)]
             md.setData(MIME_ITEMS, QByteArray(json.dumps(data).encode("utf-8")))
@@ -2931,7 +2931,8 @@ class Board(QGraphicsView):
                                       target.cell_at(target.mapFromScene(sp)))
             if isinstance(target, I.ImageItem):
                 def copy_img():
-                    QApplication.clipboard().setPixmap(target.pixmap())
+                    from .clipimg import set_image
+                    set_image(target.pixmap(), "yazıt")
                     self.toast(t("copied"))
                 m.addAction(ic("copy"), t("copy_image"), copy_img)
                 m.addAction(ic("text"), t("ocr"), lambda: self.ocr_image(target))
