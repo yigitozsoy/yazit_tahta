@@ -15,7 +15,7 @@ import os
 import time
 import uuid
 
-from PyQt6.QtCore import Qt, QPointF, QRectF, QRect, QSizeF, QTimer, pyqtSignal, QByteArray, QEvent
+from PyQt6.QtCore import Qt, QPointF, QRectF, QRect, QSizeF, QTimer, pyqtSignal, QEvent
 from PyQt6.QtGui import (QPainter, QColor, QPen, QPainterPath, QPainterPathStroker, QCursor, QPixmap, QImage,
                          QGuiApplication, QImageReader, QUndoCommand, QPolygonF)
 from PyQt6.QtWidgets import (QGraphicsView, QMenu, QApplication, QFileDialog, QWidgetAction, QWidget, QHBoxLayout,
@@ -2629,12 +2629,12 @@ class Board(QGraphicsView):
         if img is None:
             self.toast(t("nothing_to_copy"))
             return
-        from .clipimg import mime_for      # resim + dosya: Gezgin'e Ctrl+V ile PNG olarak yapışır
-        md = mime_for(img, "yazıt")
+        from .clipimg import set_image      # resim + dosya: Gezgin'e Ctrl+V ile PNG olarak yapışır
+        extra = {}
         if sel and not only_image:
             data = [I.to_dict(it) for it in (items or sel)]
-            md.setData(MIME_ITEMS, QByteArray(json.dumps(data).encode("utf-8")))
-        QApplication.clipboard().setMimeData(md)
+            extra[MIME_ITEMS] = json.dumps(data).encode("utf-8")
+        set_image(img, "yazıt", extra)
         self.toast(t("copied_image_drawn") if rect is not None and len(items) > len(imgs)
                    else t("copied_image") if rect is not None
                    else t("copied_sel") if sel else t("copied_page"))

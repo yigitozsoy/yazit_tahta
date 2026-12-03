@@ -86,6 +86,7 @@ class CaptureOverlay(QWidget):
         self.setMouseTracking(True)
         self.sel = QRect()
         self._start = None
+        self._clip = None         # (seçim, pano sayacı): en son panoya konan
         self._mouse = QPoint(-1, -1)
         self.bar = CapBar(self)
         self.bar.hide()
@@ -222,8 +223,7 @@ class CaptureOverlay(QWidget):
         else:
             auto = bool(prefs.get("capture_autocopy", True))
             if auto:
-                from .clipimg import set_image
-                set_image(self._plain(self.cropped()))
+                self._to_clipboard()
             self.bar.info.setText("✓ " + t("copied") if auto else "")
             self.bar.info.setVisible(auto)
         self.bar.adjustSize()
@@ -266,9 +266,16 @@ class CaptureOverlay(QWidget):
             return
         self.ctrl.finish("ocr", self._plain(self.cropped()))
 
+    def _to_clipboard(self):
+        """Bu seçim zaten panodaysa (bırakınca kopyalandı, sonra Ctrl+C) yeniden kopyalamaz."""
+        from . import clipimg
+        if self._clip == (QRect(self.sel), clipimg.sequence()) and clipimg.sequence():
+            return
+        clipimg.set_image(self._plain(self.cropped()))
+        self._clip = (QRect(self.sel), clipimg.sequence())
+
     def copy(self):
-        from .clipimg import set_image      # resim + dosya: Gezgin'de (masaüstü / klasör) Ctrl+V dosya yapıştırır
-        set_image(self._plain(self.cropped()))
+        self._to_clipboard()
         self.ctrl.finish("copy", None)
 
     def save(self):

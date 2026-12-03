@@ -214,10 +214,12 @@ Alıntı / PNG: Resimler\yazit. Video: Videolar\yazit (`video_dir`).
   QSS `theme.mac_stylesheet` (Mac açıkken kenar çubuğu / başlık zeminden bir ton koyu). Tuzak: stil sayfasıyla kenarlık
   verilen düğmesiz QDoubleSpinBox'ın yazı alanı 1 piksele iniyor → denetçide `NumField` (QLineEdit + ön ek).
 - **Yan panel** uygulama açılınca hep açık (`sidebar_visible` yalnızca oturum içinde).
-- **Panoya görsel = resim + dosya** (`clipimg.set_image` / `mime_for`): görsel `%LOCALAPPDATA%\yazit\clip\` altına
-  "yazıt alıntı <tarih>.png" yazılır, panoya image + url (CF_DIB + CF_HDROP) konur → Gezgin'de (masaüstü / klasör)
-  Ctrl+V dosyayı kopyalar, Paint / Word resmi alır. 2 günden eski pano dosyaları silinir. Alıntı katmanı, iğne,
-  tahtanın Ctrl+C'si ve PDF alanı hep bunu kullanır; doğrudan `clipboard().setPixmap` kullanma.
+- **Panoya görsel = resim + dosya** (`clipimg.set_image(img, stem, extra)`; 3.7): pano doğrudan Win32 ile doldurulur:
+  CF_DIB + CF_HDROP (saydam görselde ayrıca "PNG"; `extra` = tahtanın kendi öğeleri). QMimeData / `setPixmap` KULLANMA:
+  Qt 23 biçim + `file://` bağlantısı koyuyor, bazı uygulamalar resim yerine bağlantıyı yapıştırıyor, veri de yapıştırırken
+  üretiliyor. PNG dosyası (`%LOCALAPPDATA%\yazit\clip\`, "yazıt alıntı <tarih>.png") arka plan iş parçacığında yazılır;
+  2 günden eskiler silinir. Alıntıda bırakınca kopyalanan seçim Ctrl+C'de yeniden kopyalanmaz (`_to_clipboard`, pano
+  sayacı). Gezgin'de Ctrl+V dosyayı, Paint / Word resmi alır. Qt'nin offscreen testinde eski QMimeData yolu çalışır.
 - **Alıntı → yazıt** (`MainWindow.receive_image`): görsel gerçek boyutunda (1/dpr), seçili değil, görünüm
   `Board.fit_to` ile ona sığar, çizim aracı değilse kalem seçilir. Hiçbir şey seçili değilken notta tek görsel varsa
   Ctrl+C onu üstündeki çizimlerle, kendi boyutunda kopyalar.
