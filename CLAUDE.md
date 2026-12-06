@@ -257,6 +257,11 @@ Alıntı / PNG: Resimler\yazit. Video: Videolar\yazit (`video_dir`).
   önce yakalanır (hücre düzenlenirken de, her araçta) → "tablemove", bırakınca tek TransformCmd (grubuyla).
 - **PyQt6 paintEvent'te hata = süreç çöker** (qFatal). `app._install_excepthook` bunu engeller ama testte
   excepthook yok — QPainter'a `QPoint` + float yarıçap verme (`QPointF` kullan).
+- **Tek tuş kısayolları (3.8)**: `capture_alt` = Insert (alıntı ekranı; Shift/Ctrl+Ins etkilenmez), `shot` = Print
+  (PrtScn: farenin ekranı, sormadan Masaüstü\yazıt <tarih>.png, pano değişmez; `YazitApp.screenshot_to_desktop`, PNG arka
+  planda). Windows 11 PrtScn'yi Ekran Alıntısı Aracı'na verir (HKCU\Control Panel\Keyboard
+  PrintScreenKeyForSnippingEnabled, değer yoksa açık): Seçenekler'deki düğme ms-settings:easeofaccess-keyboard açar,
+  ayarı yazıt değiştirmez (`dialogs.windows_prtscn_on`). parse tek başına Insert / Print / Pause / ScrollLock / F tuşlarını kabul eder.
 - **Varsayılan kısayollar**: Win+Shift+X alıntı, Win+Shift+D ekrana çiz, Win+Shift+N hızlı not, Win+Shift+E video.
   Win+Shift+A ve Win+Shift+R bu bilgisayarda Windows tarafından alınmış (RegisterHotKey başarısız) — bu yüzden X ve E.
 - **Araştırma modu (1.4)**: `MainWindow.modes` (QStackedWidget: 0 tahta, 1 `ResearchView`), Ctrl+Shift+R /

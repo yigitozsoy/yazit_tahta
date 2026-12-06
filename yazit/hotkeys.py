@@ -15,7 +15,7 @@ MOD_ALT, MOD_CONTROL, MOD_SHIFT, MOD_WIN, MOD_NOREPEAT = 0x1, 0x2, 0x4, 0x8, 0x4
 MODS = {"ctrl": MOD_CONTROL, "alt": MOD_ALT, "shift": MOD_SHIFT, "win": MOD_WIN}
 SPECIAL = {"print": 0x2C, "prtsc": 0x2C, "printscreen": 0x2C, "space": 0x20, "insert": 0x2D, "pause": 0x13,
            "scrolllock": 0x91, "home": 0x24, "end": 0x23, "pageup": 0x21, "pagedown": 0x22}
-NAMES = ("capture", "annotate", "note", "record")
+NAMES = ("capture", "capture_alt", "shot", "annotate", "note", "record")
 
 
 def parse(seq: str):
@@ -38,7 +38,7 @@ def parse(seq: str):
             return None
     if vk is None:
         return None
-    if mods == 0 and not (0x70 <= vk <= 0x87 or vk in (0x2C, 0x13, 0x91)):
+    if mods == 0 and not (0x70 <= vk <= 0x87 or vk in (0x2C, 0x2D, 0x13, 0x91)):
         return None  # tek harfi her yerde kapmayalım
     return mods, vk
 

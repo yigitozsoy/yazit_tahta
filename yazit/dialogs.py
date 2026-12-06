@@ -12,6 +12,16 @@ from .theme import theme, VARIANTS, variant_label, current_variant
 from .widgets import ThemedDialog, ToggleSwitch, Divider
 
 
+def windows_prtscn_on():
+    """Windows 11'de Print Screen Ekran Alıntısı Aracı'nı açıyor mu (değer yoksa varsayılan: açık)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Keyboard") as k:
+            return bool(winreg.QueryValueEx(k, "PrintScreenKeyForSnippingEnabled")[0])
+    except OSError:
+        return True
+
+
 class HotkeyEdit(QLineEdit):
     """Tıklayıp tuş kombinasyonuna basınca kaydeder. Backspace/Delete: kısayolu kapat."""
     changed = pyqtSignal(str)
@@ -268,7 +278,8 @@ class PrefsDialog(ThemedDialog):
         sub.setWordWrap(True)
         lay.addWidget(sub)
         self.hk_status = {}
-        for name, label in (("capture", t("hk_capture")), ("record", t("hk_record")),
+        for name, label in (("capture_alt", t("hk_capture_alt")), ("capture", t("hk_capture")),
+                            ("shot", t("hk_shot")), ("record", t("hk_record")),
                             ("annotate", t("hk_annotate")), ("note", t("hk_note"))):
             ed = HotkeyEdit(prefs.get("hotkey_" + name, ""), hotkeys)
             st = QLabel()
@@ -282,6 +293,15 @@ class PrefsDialog(ThemedDialog):
             box.addWidget(st)
             lay.addWidget(_row(label, box))
             self._show_status(name)
+
+        # Windows 11 Print Screen'i kendi Ekran Alıntısı Aracı'na veriyor: ayar sayfasına götüren düğme
+        self.prt_btn = QPushButton()
+        self.prt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.prt_btn.clicked.connect(lambda: os.startfile("ms-settings:easeofaccess-keyboard"))
+        self.prt_row = _row(t("win_prtscn"), self.prt_btn, " ")
+        self.prt_sub = self.prt_row.findChildren(QLabel)[-1]
+        lay.addWidget(self.prt_row)
+        self._prtscn_state()
 
         # --- Tahta kısayolları (araç tuşları)
         section(t("board_keys"))
@@ -576,6 +596,16 @@ class PrefsDialog(ThemedDialog):
         if self.on_hotkeys_changed:
             self.on_hotkeys_changed()
 
+    def _prtscn_state(self):
+        on = windows_prtscn_on()
+        self.prt_sub.setText(t("win_prtscn_on") if on else t("win_prtscn_off"))
+        self.prt_btn.setText(t("win_prtscn_btn") if on else t("win_prtscn_btn2"))
+
+    def changeEvent(self, e):
+        super().changeEvent(e)       # Windows ayarından dönünce durumu tazele
+        if e.type() == e.Type.ActivationChange and self.isActiveWindow() and hasattr(self, "prt_btn"):
+            self._prtscn_state()
+
     def _show_status(self, name):
         st = self.hotkeys.status(name) if self.hotkeys else None
         lbl = self.hk_status[name]
@@ -609,7 +639,9 @@ class HelpDialog(ThemedDialog):
             grid.addWidget(h, row, 0, 1, 2)
             row += 1
             if rows is None:
-                rows = [(prefs.get("hotkey_capture") or "—", t("hk_capture")),
+                rows = [(prefs.get("hotkey_capture_alt") or "—", t("hk_capture_alt")),
+                        (prefs.get("hotkey_capture") or "—", t("hk_capture")),
+                        (prefs.get("hotkey_shot") or "—", t("hk_shot")),
                         (prefs.get("hotkey_annotate") or "—", t("hk_annotate")),
                         (prefs.get("hotkey_note") or "—", t("hk_note")),
                         (prefs.get("hotkey_record") or "—", t("hk_record")),

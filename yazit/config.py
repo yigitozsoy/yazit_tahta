@@ -112,6 +112,8 @@ DEFAULTS = {
     "capture_autocopy": True,
     "capture_target": "new",        # new | current  (alıntı yazıt'a hangi nota gider)
     "hotkey_capture": "Win+Shift+X",       # Win+Shift+A Windows 11 tarafından kullanılıyor
+    "hotkey_capture_alt": "Insert",        # tek tuşla alıntı (Shift+Ins / Ctrl+Ins etkilenmez)
+    "hotkey_shot": "Print",                # PrtScn: tam ekran, sormadan masaüstüne PNG
     "hotkey_annotate": "Win+Shift+D",
     "hotkey_note": "Win+Shift+N",
     "hotkey_record": "Win+Shift+E",        # Win+Shift+R Windows 11 Ekran Alıntısı Aracı'nın

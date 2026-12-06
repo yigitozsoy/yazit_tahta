@@ -10,7 +10,7 @@ import ctypes
 import os
 import sys
 
-from PyQt6.QtCore import Qt, QObject, QTimer, QRect
+from PyQt6.QtCore import Qt, QObject, QTimer, QRect, pyqtSignal
 from PyQt6.QtGui import QIcon, QAction
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon, QMenu
@@ -37,6 +37,8 @@ def _send_to_running(cmd: str) -> bool:
 
 
 class YazitApp(QObject):
+    _shot_done = pyqtSignal(str)        # PrtScn dosyası yazıldı (arka plandan ana iş parçacığına)
+
     def __init__(self, app, start_hidden=False):
         super().__init__()
         self.app = app
@@ -86,6 +88,7 @@ class YazitApp(QObject):
         self._last_video = None
         self.annotate.export.connect(self.win.receive_image)
         self.hotkeys.triggered.connect(self.on_hotkey)
+        self._shot_done.connect(self.notify)
 
         from .mcpapp import McpHost
         self.mcp = McpHost(self)                 # yapay zekâ istemcilerinden gelen ekleme işleri (mcpapp.py)
@@ -163,7 +166,8 @@ class YazitApp(QObject):
 
     # --- kısayollar
     def apply_hotkeys(self):
-        for name in ("capture", "annotate", "note", "record"):
+        from .hotkeys import NAMES
+        for name in NAMES:
             self.hotkeys.set(name, prefs.get("hotkey_" + name, ""))
         cap, ann, note, rec = (prefs.get("hotkey_" + n, "") for n in ("capture", "annotate", "note", "record"))
         self.win.titlebar.set_hotkey_tips(cap, ann, rec)
@@ -178,14 +182,39 @@ class YazitApp(QObject):
         if name == "record":
             self.toggle_record(from_window=False)
             return
-        if name == "capture":
+        if name in ("capture", "capture_alt"):
             self._close_annotate_for_capture()
             self.capture.start()
+        elif name == "shot":
+            if not self.capture.active():
+                self.screenshot_to_desktop()
         elif name == "annotate":
             if not self.capture.active():
                 self.annotate.toggle()
         elif name == "note":
             self.win.quick_note()
+
+    def screenshot_to_desktop(self):
+        """PrtScn: farenin olduğu ekranın tamamı, sormadan masaüstüne PNG (pano değişmez)."""
+        import threading
+        from datetime import datetime
+        from PyQt6.QtCore import QStandardPaths
+        from PyQt6.QtGui import QCursor, QGuiApplication
+        scr = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
+        img = scr.grabWindow(0).toImage()
+        if img.isNull():
+            return
+        desk = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DesktopLocation)
+        base = os.path.join(desk, "yazıt " + datetime.now().strftime("%Y-%m-%d %H.%M.%S"))
+        path, k = base + ".png", 2
+        while os.path.exists(path):
+            path, k = f"{base} ({k}).png", k + 1
+        name = os.path.basename(path)
+
+        def write():
+            ok = img.save(path, "PNG", 80)
+            self._shot_done.emit(self._t("shot_saved" if ok else "shot_failed", p=name))
+        threading.Thread(target=write, name="yazit-shot").start()
 
     def start_capture_from_window(self):
         """Pencereden basılınca yazıt önce çekilir, arkadaki ekran alınır."""
