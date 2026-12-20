@@ -11,7 +11,7 @@ from .theme import is_dark
 from .tools import state, SHAPES
 from .widgets import IconButton
 
-STYLES = ("windows", "mac")
+STYLES = ("fluent", "mac")
 
 
 class _Bus(QObject):
@@ -22,12 +22,16 @@ bus = _Bus()
 
 
 def ui_style():
-    v = prefs.get("ui_style", "windows")
-    return v if v in STYLES else "windows"
+    v = prefs.get("ui_style", "fluent")
+    return v if v in STYLES else "fluent"
 
 
 def is_mac():
     return ui_style() == "mac"
+
+
+def is_fluent():
+    return True
 
 
 def set_ui_style(v):

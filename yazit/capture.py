@@ -4,57 +4,94 @@ mode="record" ile aynı seçim ekranı video kaydı alanı seçmek için kullan�
 import os
 from datetime import datetime
 
-from PyQt6.QtCore import Qt, QObject, pyqtSignal, QRect, QPoint, QPointF, QTimer, QRectF
-from PyQt6.QtGui import QPainter, QColor, QPen, QGuiApplication, QCursor, QPainterPath, QFont
+from PyQt6.QtCore import Qt, QObject, pyqtSignal, QRect, QPoint, QPointF, QTimer, QRectF, QSize
+from PyQt6.QtGui import QPainter, QColor, QPen, QGuiApplication, QCursor, QPainterPath, QFont, QIcon, QPixmap
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QPushButton, QLabel
 
 from . import icons
-from .config import prefs, snapshot_dir
+from .config import prefs, snapshot_dir, asset
 from .i18n import t
 
 BAR_QSS = """
-QWidget#CapBar { background: transparent; }
-QPushButton { background: transparent; color: #f1f1f1; border: none; border-radius: 15px;
-              padding: 0px 12px; min-height: 32px; max-height: 32px; font-size: 13px; font-weight: 500; }
-QPushButton:hover { background: rgba(255,255,255,0.12); }
-QPushButton#CapMain { background: #f1f1f1; color: #0f0f0f; font-weight: 600; }
-QPushButton#CapMain:hover { background: #d9d9d9; }
-QLabel { color: #aaaaaa; font-size: 12px; padding: 0 6px; }
+QWidget#CapBar, QWidget#CapTopBar { background: transparent; }
+QPushButton { background: transparent; color: #f3f3f3; border: 1px solid transparent; border-radius: 4px;
+              padding: 0px; min-width: 30px; max-width: 30px; min-height: 30px; max-height: 30px;
+              font-size: 12px; font-weight: 400; }
+QPushButton:hover { background: rgba(255,255,255,0.09); }
+QPushButton:pressed { background: rgba(255,255,255,0.04); }
+QPushButton#CapMain { background: #f3f3f3; color: #1b1b1b; font-weight: 600; border: none; }
+QPushButton#CapMain:hover { background: #dcdcdc; }
+QPushButton#CapMain:pressed { background: #c8c8c8; }
+QPushButton#CapMainText { background: #f3f3f3; color: #1b1b1b; font-weight: 600; border: none;
+                          min-width: 0px; max-width: 220px; padding: 0px 12px; }
+QPushButton#CapMainText:hover { background: #dcdcdc; }
+QLabel { color: #a8a8a8; font-size: 12px; padding: 0 6px; }
+QLabel#CapHint { color: #f3f3f3; font-size: 12px; padding: 0 8px; }
+QWidget#CapSep { background: rgba(255,255,255,0.10); }
 """
 
 
-class CapBar(QWidget):
+def _logo_icon(color_hex="#1b1b1b", size=16):
+    pm = QPixmap(asset("logo.png"))
+    if pm.isNull():
+        return icons.icon("edit", color_hex, size)
+    pm = pm.scaledToHeight(size * 2, Qt.TransformationMode.SmoothTransformation)
+    out = QPixmap(pm.size())
+    out.fill(Qt.GlobalColor.transparent)
+    p = QPainter(out)
+    p.drawPixmap(0, 0, pm)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+    p.fillRect(out.rect(), QColor(color_hex))
+    p.end()
+    out.setDevicePixelRatio(2.0)
+    return QIcon(out)
+
+
+def _cap_sep(parent):
+    s = QWidget(parent)
+    s.setObjectName("CapSep")
+    s.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    s.setFixedSize(1, 18)
+    return s
+
+
+class _FloatingBar(QWidget):
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        path = QPainterPath()
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        path.addRoundedRect(r, 8.0, 8.0)
+        p.fillPath(path, QColor(38, 38, 38, 245))
+        p.setPen(QPen(QColor(255, 255, 255, 24), 1))
+        p.drawPath(path)
+
+
+class TopBar(_FloatingBar):
+    """Seçim başlamadan üstte görünen çubuk: ipucu + doğrudan Ekrana çiz + kapat."""
+
     def __init__(self, overlay):
         super().__init__(overlay)
-        self.setObjectName("CapBar")
+        self.setObjectName("CapTopBar")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setStyleSheet(BAR_QSS)
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(8, 6, 8, 6)
-        lay.setSpacing(4)
-        self.info = QLabel("")
-        lay.addWidget(self.info)
-        if overlay.ctrl.mode == "record":
-            b = QPushButton(icons.icon("videocam", "#0f0f0f", 18), " " + t("rec_start"))
-            b.setObjectName("CapMain")
-            b.setToolTip(t("rec_start_tip"))
-            b.clicked.connect(overlay.record)
-            lay.addWidget(b)
-        else:
-            b = QPushButton(icons.icon("edit", "#0f0f0f", 18), " " + t("cap_to_yazit"))
-            b.setObjectName("CapMain")
-            b.setToolTip(t("cap_to_yazit_tip"))
-            b.clicked.connect(overlay.send)
-            lay.addWidget(b)
-            for ic, txt, fn, tip in (("pin", t("pin"), overlay.pin, t("pin_snip_tip")),
-                                     ("text", t("ocr"), overlay.ocr, t("ocr_tip")),
-                                     ("copy", t("copy"), overlay.copy, ""), ("save", t("save"), overlay.save, ""),
-                                     ("videocam", t("rec_video"), overlay.record, t("rec_video_tip"))):
-                bb = QPushButton(icons.icon(ic, "#f1f1f1", 18), " " + txt)
-                bb.setToolTip(tip)
-                bb.clicked.connect(fn)
-                lay.addWidget(bb)
-        bc = QPushButton(icons.icon("close", "#f1f1f1", 18), "")
+        lay.setContentsMargins(6, 4, 6, 4)
+        lay.setSpacing(2)
+        lbl = QLabel(t("rec_hint") if overlay.ctrl.mode == "record" else t("cap_hint"))
+        lbl.setObjectName("CapHint")
+        lay.addWidget(lbl)
+        if overlay.ctrl.mode != "record":
+            lay.addSpacing(2)
+            lay.addWidget(_cap_sep(self))
+            lay.addSpacing(2)
+            ba = QPushButton(icons.icon("screen_draw", "#f3f3f3", 16), "")
+            ba.setIconSize(QSize(16, 16))
+            ba.setToolTip(t("annotate_tip"))
+            ba.clicked.connect(overlay.annotate)
+            lay.addWidget(ba)
+        bc = QPushButton(icons.icon("close", "#f3f3f3", 16), "")
+        bc.setIconSize(QSize(16, 16))
         bc.setToolTip(t("close") + " (Esc)")
         bc.clicked.connect(overlay.ctrl.cancel)
         lay.addWidget(bc)
@@ -62,15 +99,59 @@ class CapBar(QWidget):
             w.setCursor(Qt.CursorShape.PointingHandCursor)
             w.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
-    def paintEvent(self, e):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        path = QPainterPath()
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        path.addRoundedRect(r, r.height() / 2, r.height() / 2)
-        p.fillPath(path, QColor(28, 28, 28, 240))
-        p.setPen(QPen(QColor(255, 255, 255, 30), 1))
-        p.drawPath(path)
+
+class CapBar(_FloatingBar):
+    def __init__(self, overlay):
+        super().__init__(overlay)
+        self.setObjectName("CapBar")
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setStyleSheet(BAR_QSS)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(6, 5, 6, 5)
+        lay.setSpacing(2)
+        self.info = QLabel("")
+        lay.addWidget(self.info)
+        if overlay.ctrl.mode == "record":
+            b = QPushButton(icons.icon("videocam", "#1b1b1b", 16), " " + t("rec_start"))
+            b.setObjectName("CapMainText")
+            b.setIconSize(QSize(16, 16))
+            b.setToolTip(t("rec_start_tip"))
+            b.clicked.connect(overlay.record)
+            lay.addWidget(b)
+        else:
+            b = QPushButton(_logo_icon("#1b1b1b", 16), "")
+            b.setObjectName("CapMain")
+            b.setIconSize(QSize(16, 16))
+            b.setToolTip(t("cap_to_yazit") + " — " + t("cap_to_yazit_tip"))
+            b.clicked.connect(overlay.send)
+            lay.addWidget(b)
+            lay.addSpacing(3)
+            lay.addWidget(_cap_sep(self))
+            lay.addSpacing(3)
+            for ic, fn, tip in (
+                ("pin", overlay.pin, t("pin") + " — " + t("pin_snip_tip")),
+                ("text", overlay.ocr, t("ocr") + " — " + t("ocr_tip")),
+                ("copy", overlay.copy, t("copy") + " (Ctrl+C)"),
+                ("save", overlay.save, t("save") + " (Ctrl+S)"),
+                ("videocam", overlay.record, t("rec_video") + " — " + t("rec_video_tip")),
+                ("screen_draw", overlay.annotate, t("annotate_tip")),
+            ):
+                bb = QPushButton(icons.icon(ic, "#f3f3f3", 16), "")
+                bb.setIconSize(QSize(16, 16))
+                bb.setToolTip(tip)
+                bb.clicked.connect(fn)
+                lay.addWidget(bb)
+        lay.addSpacing(3)
+        lay.addWidget(_cap_sep(self))
+        lay.addSpacing(3)
+        bc = QPushButton(icons.icon("close", "#f3f3f3", 16), "")
+        bc.setIconSize(QSize(16, 16))
+        bc.setToolTip(t("close") + " (Esc)")
+        bc.clicked.connect(overlay.ctrl.cancel)
+        lay.addWidget(bc)
+        for w in self.findChildren(QPushButton):
+            w.setCursor(Qt.CursorShape.PointingHandCursor)
+            w.setFocusPolicy(Qt.FocusPolicy.NoFocus)
 
 
 class CaptureOverlay(QWidget):
@@ -90,12 +171,27 @@ class CaptureOverlay(QWidget):
         self._mouse = QPoint(-1, -1)
         self.bar = CapBar(self)
         self.bar.hide()
+        self.topbar = TopBar(self)
         self.setScreen(screen)
         self.setGeometry(screen.geometry())
+        self._place_topbar()
+
+    def _place_topbar(self):
+        self.topbar.adjustSize()
+        x = (self.width() - self.topbar.width()) // 2
+        self.topbar.move(max(8, x), 22)
+        self.topbar.setVisible(self.sel.isNull())
+        if self.topbar.isVisible():
+            self.topbar.raise_()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._place_topbar()
 
     # --- çizim
     def paintEvent(self, e):
         p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.drawPixmap(self.rect(), self.pix)
         dim = QColor(0, 0, 0, 120)
         if self.sel.isNull():
@@ -105,7 +201,6 @@ class CaptureOverlay(QWidget):
                 p.setPen(pen)
                 p.drawLine(0, self._mouse.y(), self.width(), self._mouse.y())
                 p.drawLine(self._mouse.x(), 0, self._mouse.x(), self.height())
-            self._hint(p)
             return
         s = self.sel
         path = QPainterPath()
@@ -117,37 +212,21 @@ class CaptureOverlay(QWidget):
         p.drawRect(QRectF(s).adjusted(0.5, 0.5, -0.5, -0.5))
         # köşe tutamaçları
         p.setBrush(QColor("#ffffff"))
-        p.setPen(Qt.PenStyle.NoPen)
+        p.setPen(QPen(QColor(0, 0, 0, 140), 1))
         for c in (s.topLeft(), s.topRight(), s.bottomLeft(), s.bottomRight()):
-            p.drawEllipse(QPointF(c), 3.5, 3.5)
+            p.drawEllipse(QPointF(c), 4.0, 4.0)
         txt = f"{round(s.width() * self.dpr)} × {round(s.height() * self.dpr)}"
         f = QFont("Segoe UI Variable Text")
-        f.setPixelSize(12)
+        f.setPixelSize(11)
         f.setWeight(QFont.Weight.DemiBold)
         p.setFont(f)
-        tw = p.fontMetrics().horizontalAdvance(txt) + 16
+        tw = p.fontMetrics().horizontalAdvance(txt) + 14
         y = s.top() - 28 if s.top() > 32 else s.top() + 6
         r = QRectF(s.left(), y, tw, 22)
-        p.setBrush(QColor(28, 28, 28, 230))
-        p.drawRoundedRect(r, 6, 6)
-        p.setPen(QColor("#ffffff"))
-        p.drawText(r, Qt.AlignmentFlag.AlignCenter, txt)
-
-    def _hint(self, p):
-        under = self.rect().contains(self.mapFromGlobal(QCursor.pos()))
-        if not under:
-            return
-        txt = t("rec_hint") if self.ctrl.mode == "record" else t("cap_hint")
-        f = QFont("Segoe UI Variable Text")
-        f.setPixelSize(14)
-        f.setWeight(QFont.Weight.Medium)
-        p.setFont(f)
-        tw = p.fontMetrics().horizontalAdvance(txt) + 32
-        r = QRectF((self.width() - tw) / 2, 28, tw, 38)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(28, 28, 28, 235))
-        p.drawRoundedRect(r, 19, 19)
-        p.setPen(QColor("#f1f1f1"))
+        p.setBrush(QColor(38, 38, 38, 240))
+        p.setPen(QPen(QColor(255, 255, 255, 22), 1))
+        p.drawRoundedRect(r, 4, 4)
+        p.setPen(QColor("#f3f3f3"))
         p.drawText(r, Qt.AlignmentFlag.AlignCenter, txt)
 
     # --- fare
@@ -157,11 +236,13 @@ class CaptureOverlay(QWidget):
             self._start = e.position().toPoint()
             self.sel = QRect(self._start, self._start)
             self.bar.hide()
+            self.topbar.hide()
             self.update()
         elif e.button() == Qt.MouseButton.RightButton:
             if not self.sel.isNull():
                 self.sel = QRect()
                 self.bar.hide()
+                self._place_topbar()
                 self.update()
             else:
                 self.ctrl.cancel()
@@ -216,6 +297,7 @@ class CaptureOverlay(QWidget):
         return pm
 
     def _selected(self):
+        self.topbar.hide()
         if self.ctrl.mode == "record":
             from .recorder import summary, rec_config
             self.bar.info.setText(summary(rec_config()))
@@ -266,6 +348,9 @@ class CaptureOverlay(QWidget):
             return
         self.ctrl.finish("ocr", self._plain(self.cropped()))
 
+    def annotate(self):
+        self.ctrl.finish("annotate", None)
+
     def _to_clipboard(self):
         """Bu seçim zaten panodaysa (bırakınca kopyalandı, sonra Ctrl+C) yeniden kopyalamaz."""
         from . import clipimg
@@ -292,6 +377,7 @@ class CaptureController(QObject):
     record = pyqtSignal(object)        # (ekran, mantıksal seçim, dpr)
     pinned = pyqtSignal(object)        # (QPixmap, genel konum)
     ocr_req = pyqtSignal(object)       # QPixmap: yazısı okunacak
+    annotate_req = pyqtSignal()        # ekrana çiz katmanını aç
     finished = pyqtSignal()
 
     def __init__(self):
@@ -357,4 +443,6 @@ class CaptureController(QObject):
             self.pinned.emit(data)
         elif what == "ocr":
             self.ocr_req.emit(data)
+        elif what == "annotate":
+            self.annotate_req.emit()
         self.finished.emit()

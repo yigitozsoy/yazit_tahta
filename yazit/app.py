@@ -80,6 +80,7 @@ class YazitApp(QObject):
         self.capture.record.connect(self._begin_record)
         self.capture.pinned.connect(lambda d: self.pins.add(*d))
         self.capture.ocr_req.connect(self.ocr_snip)
+        self.capture.annotate_req.connect(lambda: QTimer.singleShot(40, self.annotate.open))
         self.pins.to_yazit.connect(self.win.receive_image)
         self.pins.saved.connect(lambda p: self.notify(self._t("saved_to", p=os.path.basename(p))))
         self.recorder.saved.connect(self._record_saved)

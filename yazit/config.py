@@ -90,9 +90,9 @@ def asset(name: str) -> str:
 
 DEFAULTS = {
     "language": "tr",
-    "theme": "amoled",
+    "theme": "mica",                # varsayılan: Mica koyu (#202020)
     "research_theme": "yazit",      # araştırma modu: yazit | kamuflaj (yigitozsoy.net) | soft (pastel)
-    "ui_style": "windows",          # arayüz: windows | mac (macui.py: trafik ışıkları, araçlar başlıkta, denetçi)
+    "ui_style": "fluent",           # arayüz: fluent (Windows 11) | mac (solda trafik ışıkları)
     "inspector_open": True,         # Mac görünümünde sağdaki denetçi
     "mac_side_tab": "notes",        # Mac görünümünde sol kenar çubuğunun sekmesi: notes | layers
     "accent": "gray",

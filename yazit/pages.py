@@ -817,9 +817,17 @@ class NotesPanel(QWidget):
         self.setObjectName("NotesPanel")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setFixedWidth(284)
-        lay = QVBoxLayout(self)
+        self._outer = QVBoxLayout(self)
+        self._outer.setContentsMargins(0, 0, 0, 0)
+        self._outer.setSpacing(0)
+        self.card = QWidget(self)
+        self.card.setObjectName("SidebarInner")
+        self.card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self._outer.addWidget(self.card, 1)
+        lay = QVBoxLayout(self.card)
         lay.setContentsMargins(6, 4, 6, 8)
         lay.setSpacing(4)
+        self._inner_lay = lay
         head = QHBoxLayout()
         head.setContentsMargins(4, 0, 4, 0)
         head.setSpacing(2)
@@ -841,6 +849,7 @@ class NotesPanel(QWidget):
         self.seg.hide()
         head.addWidget(self.seg)
         self.mac = False
+        self.fluent = False
         self._tab = "notes"
         head.addStretch(1)
         self.folder_btn = IconButton("create_new_folder", t("new_folder"), 36, 21)
@@ -917,7 +926,7 @@ class NotesPanel(QWidget):
         self.title_tab.setVisible(not on)
         self.seg.setVisible(on)
         self.layers_head.setVisible(not on)
-        self.setFixedWidth(272 if on else 284)
+        self.setFixedWidth(272 if on else (296 if self.fluent else 284))
         if on:
             self.layers.setVisible(True)
             self.layers_box.setMinimumHeight(0)
@@ -930,6 +939,22 @@ class NotesPanel(QWidget):
             self.split.setHandleWidth(9)
             o, self._layers_open = self._layers_open, None
             self.set_layers_open(bool(o), save=False)
+
+    def set_style(self, style):
+        """Arayüz stili: fluent (yuvarlak köşeli kart) | windows | mac."""
+        fluent = style == "fluent"
+        self.fluent = fluent
+        self.set_mac(style == "mac")
+        self.setFixedWidth(272 if self.mac else (296 if fluent else 284))
+        from .macui import restyle
+        restyle(self.card, "EditCard" if fluent else "SidebarInner")
+        self._outer.setContentsMargins(*((8, 4, 12, 10) if fluent else (0, 0, 0, 0)))
+        self._inner_lay.setContentsMargins(*((8, 8, 8, 8) if fluent else (6, 4, 6, 8)))
+        sz, ic = (32, 18) if fluent else (36, 21)
+        for b in (self.folder_btn, self.add_btn):
+            b.setFixedSize(sz, sz)
+            b._icon_size = ic
+            b.set_icon_name(b._ticon[0])
 
     def set_tab(self, tab, save=True):
         tab = tab if tab in ("notes", "layers") else "notes"

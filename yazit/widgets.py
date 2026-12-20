@@ -32,7 +32,7 @@ class ToggleSwitch(QWidget):
 
     def __init__(self, checked=False, parent=None):
         super().__init__(parent)
-        self.setFixedSize(36, 20)
+        self.setFixedSize(38, 22)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._checked = bool(checked)
         self._pos = 1.0 if checked else 0.0
@@ -71,27 +71,32 @@ class ToggleSwitch(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         w, h = self.width(), self.height()
-        track_h = 14
-        ty = (h - track_h) / 2
         dark = current_name() == "dark"
-        off_track = QColor("#3d3d3d") if dark else QColor("#cfcfcf")
-        off_knob = QColor("#9e9e9e") if dark else QColor("#ffffff")
-        on_track = QColor("#e8e8e8" if dark else "#3a3a3a")
-        on_knob = QColor("#1a1a1a") if on_track.lightness() > 185 else QColor("#ffffff")
         t_ = max(0.0, min(1.0, self._pos))
+        tw, th = 38.0, 20.0
+        tx, ty = (w - tw) / 2.0, (h - th) / 2.0
+        rect = QRectF(tx + 0.75, ty + 0.75, tw - 1.5, th - 1.5)
+        r_pill = rect.height() / 2.0
 
         def mix(a, b):
             return QColor(int(a.red() + (b.red() - a.red()) * t_), int(a.green() + (b.green() - a.green()) * t_),
-                          int(a.blue() + (b.blue() - a.blue()) * t_))
+                          int(a.blue() + (b.blue() - a.blue()) * t_), int(a.alpha() + (b.alpha() - a.alpha()) * t_))
+
+        off_fill = QColor(255, 255, 255, 10) if dark else QColor(0, 0, 0, 8)
+        on_fill = QColor("#d4d4d4") if dark else QColor("#1b1b1b")
+        off_edge = QColor("#8e8e8e") if dark else QColor("#767676")
+        on_edge = on_fill
+        p.setBrush(mix(off_fill, on_fill))
+        p.setPen(QColor(mix(off_edge, on_edge)))
+        p.drawRoundedRect(rect, r_pill, r_pill)
+
+        kr = 6.0
+        cx = tx + 10.0 + t_ * (tw - 20.0)
+        off_knob = QColor("#c8c8c8") if dark else QColor("#5d5d5d")
+        on_knob = QColor("#1b1b1b") if dark else QColor("#ffffff")
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(mix(off_track, on_track))
-        p.drawRoundedRect(QRectF(2, ty, w - 4, track_h), track_h / 2, track_h / 2)
-        r = 9
-        cx = r + self._pos * (w - 2 * r)
-        p.setBrush(QColor(0, 0, 0, 70))
-        p.drawEllipse(QPointF(cx, h / 2 + 1), r, r)
         p.setBrush(mix(off_knob, on_knob))
-        p.drawEllipse(QPointF(cx, h / 2), r, r)
+        p.drawEllipse(QPointF(cx, h / 2.0), kr, kr)
 
 
 class Divider(QWidget):

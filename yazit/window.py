@@ -78,6 +78,18 @@ class BoardArea(QWidget):
     def _update_hint(self):
         self.hint.setVisible(self.board.is_empty())
 
+    def set_fluent(self, on):
+        from .macui import restyle
+        restyle(self.zoom_chip, "StatusZoomBtn" if on else "Chip")
+        sz, ic = ((28, 26), 16) if on else ((34, 34), 18)
+        self.btn_fit.setFixedSize(*sz)
+        self.btn_fit._icon_size = ic
+        self.btn_fit.set_icon_name(self.btn_fit._ticon[0])
+        self.toolbar.update()
+        if getattr(self.board, "selbar", None) is not None:
+            self.board.selbar.update()
+        self._place_overlays()
+
     def resizeEvent(self, e):
         self.board.setGeometry(self.rect())
         self.toolbar.place(16)          # placed → _place_overlays
@@ -457,7 +469,7 @@ class MainWindow(QMainWindow):
     # ============================================================ görünüm
     def set_panel(self, on, save=True):
         self.panel.setVisible(on)
-        self.panel_div.setVisible(on)
+        self.panel_div.setVisible(False)
         self.titlebar.btn_panel.setChecked(on)
         if save:
             prefs.set("sidebar_visible", on)
@@ -486,41 +498,16 @@ class MainWindow(QMainWindow):
         self.mac_ui = {"holder": holder, "strip": strip, "opts": opts, "insp": insp, "status": status}
 
     def apply_ui_style(self):
-        """prefs ui_style: windows (yüzen araç çubuğu, sağda notlar, – □ ×) | mac (macui.py). Yeniden başlatmadan."""
-        from .macui import is_mac
-        mac = is_mac()
-        if mac and self.mac_ui is None:
-            self._build_mac()
-        if self.mac_ui is None:
-            self.titlebar.set_mac(False)
-            self._applied_mac = False
-            return
-        m = self.mac_ui
-        self.titlebar.set_mac(mac)
-        for w in (m["opts"], m["status"], self.status_div):
-            w.setVisible(mac)
-        self._narrow = self.width() < self.NARROW
-        self._show_inspector(mac and bool(prefs.get("inspector_open", True)) and not self._narrow)
-        self.area.toolbar.setVisible(not mac)
-        self.area.zoom_box.setVisible(not mac)
-        self.board.selbar_enabled = not mac
-        self.board._update_selbar()
-        # notlar paneli: Mac'te solda, Windows'ta sağda
-        for w in (self.panel, self.panel_div):
-            self.body.removeWidget(w)
-        if mac:
-            self.body.insertWidget(0, self.panel)
-            self.body.insertWidget(1, self.panel_div)
-        else:
-            self.body.addWidget(self.panel_div)
-            self.body.addWidget(self.panel)
-        self.panel.set_mac(mac)
-        if self.in_research():
-            self.titlebar.tool_slot.setVisible(False)
-            self.titlebar.btn_insp.setVisible(False)
-        if getattr(self, "_applied_mac", None) != mac:
-            self._applied_mac = mac
-            theme.apply()          # Mac stil sayfası eklemeleri (theme.stylesheet)
+        """prefs ui_style: fluent (Windows 11, sağda – □ ×) | mac (solda trafik ışıkları). Yeniden başlatmadan."""
+        from .macui import ui_style
+        style = ui_style()
+        self.titlebar.set_style(style)
+        self.panel.set_style("fluent")
+        self.area.set_fluent(True)
+        self.panel_div.setVisible(False)
+        if getattr(self, "_applied_style", None) != style:
+            self._applied_style = style
+            theme.apply()
 
     NARROW = 1080     # bu genişliğin altında denetçi kendiliğinden gizlenir (düğmeyle yine açılır)
 

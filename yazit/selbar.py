@@ -137,11 +137,12 @@ class SelectionBar(QWidget):
         self.raise_()
 
     def paintEvent(self, e):
+        from .theme import fluent_style
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         path = QPainterPath()
-        rad = r.height() / 2
+        rad = 8.0 if fluent_style() else r.height() / 2
         path.addRoundedRect(r, rad, rad)
         p.fillPath(path, qcolor("dock"))
         p.setPen(QPen(qcolor("divider"), 1))

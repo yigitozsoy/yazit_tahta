@@ -4,11 +4,11 @@ import sys
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QLineEdit, QPushButton, QScrollArea,
-                             QWidget, QFileDialog, QGridLayout)
+                             QWidget, QFileDialog, QGridLayout, QStackedWidget, QButtonGroup)
 
 from .config import prefs, snapshot_dir, video_dir, BASE_DIR
 from .i18n import t
-from .theme import theme, VARIANTS, variant_label, current_variant
+from .theme import theme, is_dark
 from .widgets import ThemedDialog, ToggleSwitch, Divider
 
 
@@ -97,7 +97,7 @@ class HotkeyEdit(QLineEdit):
 def _row(label, widget, sub=None):
     w = QWidget()
     lay = QHBoxLayout(w)
-    lay.setContentsMargins(0, 6, 0, 6)
+    lay.setContentsMargins(0, 10, 0, 10)
     lay.setSpacing(16)
     box = QVBoxLayout()
     box.setSpacing(2)
@@ -115,6 +115,44 @@ def _row(label, widget, sub=None):
     else:
         lay.addLayout(widget)
     return w
+
+
+def _card(*widgets):
+    """Windows 11 Ayarlar kartı: yuvarlak köşeli kart içinde satırlar ince çizgiyle ayrılır."""
+    c = QWidget()
+    c.setObjectName("SettingCard")
+    c.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+    lay = QVBoxLayout(c)
+    lay.setContentsMargins(16, 2, 16, 2)
+    lay.setSpacing(0)
+    for i, w in enumerate(widgets):
+        if i:
+            lay.addWidget(Divider())
+        lay.addWidget(w)
+    return c
+
+
+def _group_label(text):
+    l = QLabel(text)
+    l.setObjectName("PrefsGroupTitle")
+    return l
+
+
+def _make_page(title, items):
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    page = QWidget()
+    lay = QVBoxLayout(page)
+    lay.setContentsMargins(20, 18, 24, 20)
+    lay.setSpacing(10)
+    h = QLabel(title)
+    h.setObjectName("PrefsPageTitle")
+    lay.addWidget(h)
+    for it in items:
+        lay.addWidget(it)
+    lay.addStretch(1)
+    scroll.setWidget(page)
+    return scroll
 
 
 class KeyButton(QPushButton):
@@ -225,65 +263,98 @@ class PrefsDialog(ThemedDialog):
         self.hotkeys = hotkeys
         self.updater = updater
         self.on_hotkeys_changed = on_hotkeys_changed
-        self.resize(620, 680)
+        self.resize(780, 580)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
-        scroll = QScrollArea(self)
-        scroll.setWidgetResizable(True)
-        page = QWidget()
-        lay = QVBoxLayout(page)
-        lay.setContentsMargins(28, 20, 28, 20)
-        lay.setSpacing(2)
-        scroll.setWidget(page)
-        outer.addWidget(scroll, 1)
+        outer.setSpacing(0)
 
-        def section(title):
-            if lay.count():
-                lay.addSpacing(10)
-                lay.addWidget(Divider())
-                lay.addSpacing(6)
-            l = QLabel(title)
-            l.setObjectName("SubTitle")
-            lay.addWidget(l)
+        body = QHBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
 
-        # --- Görünüm
-        section(t("appearance"))
-        self.c_theme = _combo([(v, variant_label(v)) for v in VARIANTS], current_variant())
-        self.c_theme.currentIndexChanged.connect(lambda: theme.apply(self.c_theme.currentData()))
-        lay.addWidget(_row(t("theme"), self.c_theme))
+        nav = QWidget(self)
+        nav.setObjectName("PrefsNav")
+        nav.setFixedWidth(186)
+        nlay = QVBoxLayout(nav)
+        nlay.setContentsMargins(12, 18, 8, 12)
+        nlay.setSpacing(3)
+        self.nav_group = QButtonGroup(self)
+        self.nav_group.setExclusive(True)
+        self.stack = QStackedWidget(self)
+
+        # --- 1. Görünüm
+        self.sw_dark = ToggleSwitch(is_dark())
+        self.sw_dark.toggled.connect(lambda on: theme.apply("dark" if on else "light"))
         from .macui import STYLES, ui_style, set_ui_style
         self.c_ui = _combo([(k, t("ui_" + k)) for k in STYLES], ui_style())
         self.c_ui.currentIndexChanged.connect(lambda: set_ui_style(self.c_ui.currentData()))
-        lay.addWidget(_row(t("ui_style"), self.c_ui, t("ui_style_sub")))
         from .shelf import RTHEMES, rtheme
         self.c_rtheme = _combo([(k, t("rt_" + k)) for k in RTHEMES], rtheme())
         self.c_rtheme.currentIndexChanged.connect(self._research_theme)
-        lay.addWidget(_row(t("research_theme"), self.c_rtheme, t("research_theme_sub")))
+        self.c_lang = _combo([("tr", "Türkçe"), ("en", "English")], prefs.get("language", "tr"))
+        self.c_lang.currentIndexChanged.connect(lambda: prefs.set("language", self.c_lang.currentData()))
         self.c_grid = _combo([("dots", t("grid_dots")), ("lines", t("grid_lines")), ("none", t("grid_none"))],
                              prefs.get("grid", "dots"))
         self.c_grid.currentIndexChanged.connect(self._grid)
-        lay.addWidget(_row(t("background"), self.c_grid, t("background_sub")))
-        self.c_lang = _combo([("tr", "Türkçe"), ("en", "English")], prefs.get("language", "tr"))
-        self.c_lang.currentIndexChanged.connect(lambda: prefs.set("language", self.c_lang.currentData()))
-        lay.addWidget(_row(t("language"), self.c_lang, t("language_sub")))
         from .toolbar import POSITIONS, set_position
         self.c_tb = _combo([(pos, t("tb_" + pos)) for pos in POSITIONS], prefs.get("toolbar_pos", "bottom"))
         self.c_tb.currentIndexChanged.connect(lambda: set_position(self.c_tb.currentData()))
-        lay.addWidget(_row(t("toolbar_pos"), self.c_tb, t("tb_drag_hint")))
+        p_appear = _make_page(t("appearance"), [
+            _card(
+                _row(t("dark_mode_opt"), self.sw_dark, t("dark_mode_sub")),
+                _row(t("ui_style"), self.c_ui, t("ui_style_sub")),
+                _row(t("research_theme"), self.c_rtheme, t("research_theme_sub")),
+                _row(t("language"), self.c_lang, t("language_sub")),
+            ),
+            _card(
+                _row(t("background"), self.c_grid, t("background_sub")),
+                _row(t("toolbar_pos"), self.c_tb, t("tb_drag_hint")),
+            ),
+        ])
 
-        # --- Kısayollar
-        section(t("global_hotkeys"))
-        sub = QLabel(t("global_hotkeys_sub"))
-        sub.setObjectName("Secondary")
-        sub.setWordWrap(True)
-        lay.addWidget(sub)
+        # --- 2. Davranış
+        from .tools import TOOL_ORDER, tool_keys, set_tool_key, reset_tool_keys, state as tstate
+        sw_tt = ToggleSwitch(prefs.get("type_to_text", False))
+        sw_tt.toggled.connect(lambda v: prefs.set("type_to_text", v))
+        sw_eng = ToggleSwitch(prefs.get("eng_shapes", False))
+        sw_eng.toggled.connect(tstate.set_eng)
+        c2 = _combo([("zoom", t("wheel_zoom")), ("scroll", t("wheel_scroll"))], prefs.get("wheel", "zoom"))
+        c2.currentIndexChanged.connect(lambda: prefs.set("wheel", c2.currentData()))
+        c4 = _combo([("png", "PNG"), ("jpg", "JPEG"), ("pdf", "PDF")], prefs.get("save_format", "png"))
+        c4.currentIndexChanged.connect(lambda: prefs.set("save_format", c4.currentData()))
+
+        sw_ac = ToggleSwitch(prefs.get("capture_autocopy", True))
+        sw_ac.toggled.connect(lambda v: prefs.set("capture_autocopy", v))
+        c_tgt = _combo([("new", t("target_new")), ("current", t("target_current"))], prefs.get("capture_target", "new"))
+        c_tgt.currentIndexChanged.connect(lambda: prefs.set("capture_target", c_tgt.currentData()))
+        sw_tr = ToggleSwitch(prefs.get("close_to_tray", True))
+        sw_tr.toggled.connect(lambda v: prefs.set("close_to_tray", v))
+        sw_au = ToggleSwitch(prefs.get("autostart", False))
+        sw_au.toggled.connect(self._autostart)
+        p_behav = _make_page(t("behavior"), [
+            _card(
+                _row(t("type_to_text"), sw_tt, t("type_to_text_sub")),
+                _row(t("eng_shapes_opt"), sw_eng, t("eng_shapes_sub")),
+                _row(t("wheel"), c2, t("wheel_sub")),
+                _row(t("save_format"), c4, t("save_format_sub")),
+            ),
+            _card(
+                _row(t("cap_autocopy"), sw_ac, t("cap_autocopy_sub")),
+                _row(t("cap_target"), c_tgt),
+                _row(t("close_to_tray"), sw_tr, t("close_to_tray_sub")),
+                _row(t("autostart"), sw_au, t("autostart_sub")),
+            ),
+        ])
+
+        # --- 3. Kısayollar
         self.hk_status = {}
+        hk_rows = []
         for name, label in (("capture_alt", t("hk_capture_alt")), ("capture", t("hk_capture")),
                             ("shot", t("hk_shot")), ("record", t("hk_record")),
                             ("annotate", t("hk_annotate")), ("note", t("hk_note"))):
             ed = HotkeyEdit(prefs.get("hotkey_" + name, ""), hotkeys)
             st = QLabel()
-            st.setFixedWidth(110)
+            st.setFixedWidth(96)
             st.setObjectName("Secondary")
             self.hk_status[name] = st
             ed.changed.connect(lambda v, n=name: self._hotkey(n, v))
@@ -291,28 +362,20 @@ class PrefsDialog(ThemedDialog):
             box.setSpacing(10)
             box.addWidget(ed)
             box.addWidget(st)
-            lay.addWidget(_row(label, box))
+            hk_rows.append(_row(label, box))
             self._show_status(name)
-
-        # Windows 11 Print Screen'i kendi Ekran Alıntısı Aracı'na veriyor: ayar sayfasına götüren düğme
         self.prt_btn = QPushButton()
         self.prt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.prt_btn.clicked.connect(lambda: os.startfile("ms-settings:easeofaccess-keyboard"))
         self.prt_row = _row(t("win_prtscn"), self.prt_btn, " ")
         self.prt_sub = self.prt_row.findChildren(QLabel)[-1]
-        lay.addWidget(self.prt_row)
         self._prtscn_state()
+        hk_rows.append(self.prt_row)
 
-        # --- Tahta kısayolları (araç tuşları)
-        section(t("board_keys"))
-        sub = QLabel(t("board_keys_sub"))
-        sub.setObjectName("Secondary")
-        sub.setWordWrap(True)
-        lay.addWidget(sub)
-        from .tools import TOOL_ORDER, tool_keys, set_tool_key, reset_tool_keys, state as tstate
         grid = QGridLayout()
+        grid.setContentsMargins(0, 10, 0, 10)
         grid.setHorizontalSpacing(16)
-        grid.setVerticalSpacing(4)
+        grid.setVerticalSpacing(6)
         self.key_btns = {}
         keys = tool_keys()
         for i, tool in enumerate(TOOL_ORDER):
@@ -323,15 +386,16 @@ class PrefsDialog(ThemedDialog):
             grid.addWidget(lbl, i // 2, (i % 2) * 2)
             grid.addWidget(kb, i // 2, (i % 2) * 2 + 1)
         gw = QWidget()
-        gw.setLayout(grid)
-        lay.addWidget(gw)
+        gvl = QVBoxLayout(gw)
+        gvl.setContentsMargins(0, 0, 0, 6)
+        gvl.addLayout(grid)
         rb = QPushButton(t("keys_reset"))
         rb.setObjectName("Flat")
         rb.clicked.connect(reset_tool_keys)
         rr = QHBoxLayout()
         rr.addStretch(1)
         rr.addWidget(rb)
-        lay.addLayout(rr)
+        gvl.addLayout(rr)
 
         def _sync_keys():
             ks = tool_keys()
@@ -340,67 +404,25 @@ class PrefsDialog(ThemedDialog):
         tstate.keys_changed.connect(_sync_keys)
         self.finished.connect(lambda _r: tstate.keys_changed.disconnect(_sync_keys))
 
-        # --- Davranış
-        section(t("behavior"))
-        sw = ToggleSwitch(prefs.get("type_to_text", False))
-        sw.toggled.connect(lambda v: prefs.set("type_to_text", v))
-        lay.addWidget(_row(t("type_to_text"), sw, t("type_to_text_sub")))
-        sw = ToggleSwitch(prefs.get("eng_shapes", False))
-        sw.toggled.connect(tstate.set_eng)
-        lay.addWidget(_row(t("eng_shapes_opt"), sw, t("eng_shapes_sub")))
-        sw = ToggleSwitch(prefs.get("close_to_tray", True))
-        sw.toggled.connect(lambda v: prefs.set("close_to_tray", v))
-        lay.addWidget(_row(t("close_to_tray"), sw, t("close_to_tray_sub")))
-        sw = ToggleSwitch(prefs.get("autostart", False))
-        sw.toggled.connect(self._autostart)
-        lay.addWidget(_row(t("autostart"), sw, t("autostart_sub")))
-        sw = ToggleSwitch(prefs.get("capture_autocopy", True))
-        sw.toggled.connect(lambda v: prefs.set("capture_autocopy", v))
-        lay.addWidget(_row(t("cap_autocopy"), sw, t("cap_autocopy_sub")))
-        c = _combo([("new", t("target_new")), ("current", t("target_current"))], prefs.get("capture_target", "new"))
-        c.currentIndexChanged.connect(lambda: prefs.set("capture_target", c.currentData()))
-        lay.addWidget(_row(t("cap_target"), c))
-        c2 = _combo([("zoom", t("wheel_zoom")), ("scroll", t("wheel_scroll"))], prefs.get("wheel", "zoom"))
-        c2.currentIndexChanged.connect(lambda: prefs.set("wheel", c2.currentData()))
-        lay.addWidget(_row(t("wheel"), c2, t("wheel_sub")))
-        c4 = _combo([("png", "PNG"), ("jpg", "JPEG"), ("pdf", "PDF")], prefs.get("save_format", "png"))
-        c4.currentIndexChanged.connect(lambda: prefs.set("save_format", c4.currentData()))
-        lay.addWidget(_row(t("save_format"), c4, t("save_format_sub")))
+        sub_hk = QLabel(t("global_hotkeys_sub"))
+        sub_hk.setObjectName("Secondary")
+        sub_hk.setWordWrap(True)
+        sub_bk = QLabel(t("board_keys_sub"))
+        sub_bk.setObjectName("Secondary")
+        sub_bk.setWordWrap(True)
+        p_keys = _make_page(t("prefs_keys"), [
+            _group_label(t("global_hotkeys")),
+            sub_hk,
+            _card(*hk_rows),
+            _group_label(t("board_keys")),
+            sub_bk,
+            _card(gw),
+        ])
 
-        # --- Yapay zekâ (MCP)
-        section(t("mcp_section"))
-        sw = ToggleSwitch(prefs.get("mcp_enabled", False))
-        sw.toggled.connect(lambda v: prefs.set("mcp_enabled", v))
-        lay.addWidget(_row(t("mcp_enable"), sw, t("mcp_enable_sub")))
-        cw = _combo([(m, t("mcp_write_" + ("offopt" if m == "off" else m))) for m in ("ask", "allow", "off")],
-                    prefs.get("mcp_write", "ask"))
-        cw.currentIndexChanged.connect(lambda: prefs.set("mcp_write", cw.currentData()))
-        lay.addWidget(_row(t("mcp_write"), cw, t("mcp_write_sub")))
-        mx = QHBoxLayout()
-        m1 = QPushButton(t("mcp_add_desktop"))
-        m1.setObjectName("Pill")
-        m1.clicked.connect(self._mcp_desktop)
-        m2 = QPushButton(t("mcp_copy_code"))
-        m2.setObjectName("Pill")
-        m2.clicked.connect(self._mcp_code)
-        mx.addWidget(m1)
-        mx.addWidget(m2)
-        lay.addWidget(_row(t("mcp_connect"), mx, t("mcp_connect_sub")))
-        self.mcp_lbl = QLabel("")
-        self.mcp_lbl.setObjectName("Secondary")
-        self.mcp_lbl.setWordWrap(True)
-        self.mcp_lbl.hide()
-        lay.addWidget(self.mcp_lbl)
-
-        # --- Ekran videosu
-        section(t("recording"))
+        # --- 4. Kayıt ve klasörler
         rs = QPushButton(t("rec_settings_open"))
         rs.setObjectName("Pill")
         rs.clicked.connect(self._rec_settings)
-        lay.addWidget(_row(t("rec_settings"), rs, t("rec_settings_sub")))
-        self.vdir_lbl = QLabel(video_dir())
-        self.vdir_lbl.setObjectName("Secondary")
-        self.vdir_lbl.setWordWrap(True)
         vx = QHBoxLayout()
         v1 = QPushButton(t("change"))
         v1.setObjectName("Pill")
@@ -410,14 +432,9 @@ class PrefsDialog(ThemedDialog):
         v2.clicked.connect(lambda: os.startfile(video_dir()))
         vx.addWidget(v1)
         vx.addWidget(v2)
-        lay.addWidget(_row(t("video_folder_sub"), vx))
-        lay.addWidget(self.vdir_lbl)
+        vrow = _row(t("video_folder_sub"), vx, video_dir())
+        self.vdir_lbl = vrow.findChildren(QLabel)[-1]
 
-        # --- Kayıt klasörü
-        section(t("save_folder"))
-        self.dir_lbl = QLabel(snapshot_dir())
-        self.dir_lbl.setObjectName("Secondary")
-        self.dir_lbl.setWordWrap(True)
         bx = QHBoxLayout()
         b1 = QPushButton(t("change"))
         b1.setObjectName("Pill")
@@ -427,32 +444,100 @@ class PrefsDialog(ThemedDialog):
         b2.clicked.connect(lambda: os.startfile(snapshot_dir()))
         bx.addWidget(b1)
         bx.addWidget(b2)
-        lay.addWidget(_row(t("save_folder_sub"), bx))
-        lay.addWidget(self.dir_lbl)
+        srow = _row(t("save_folder_sub"), bx, snapshot_dir())
+        self.dir_lbl = srow.findChildren(QLabel)[-1]
+        p_files = _make_page(t("prefs_files"), [
+            _group_label(t("recording")),
+            _card(_row(t("rec_settings"), rs, t("rec_settings_sub")), vrow),
+            _group_label(t("save_folder")),
+            _card(srow),
+        ])
 
-        # --- Güncellemeler
-        section(t("updates"))
-        sw = ToggleSwitch(prefs.get("check_updates", True))
-        sw.toggled.connect(lambda v: prefs.set("check_updates", v))
-        lay.addWidget(_row(t("check_updates"), sw, t("check_updates_sub")))
-        ux = QHBoxLayout()
+        # --- 5. Yapay zekâ ve künye
+        sw_mcp = ToggleSwitch(prefs.get("mcp_enabled", False))
+        sw_mcp.toggled.connect(lambda v: prefs.set("mcp_enabled", v))
+        cw = _combo([(m, t("mcp_write_" + ("offopt" if m == "off" else m))) for m in ("ask", "allow", "off")],
+                    prefs.get("mcp_write", "ask"))
+        cw.currentIndexChanged.connect(lambda: prefs.set("mcp_write", cw.currentData()))
+        mx = QHBoxLayout()
+        m1 = QPushButton(t("mcp_add_desktop"))
+        m1.setObjectName("Pill")
+        m1.clicked.connect(self._mcp_desktop)
+        m2 = QPushButton(t("mcp_copy_code"))
+        m2.setObjectName("Pill")
+        m2.clicked.connect(self._mcp_code)
+        mx.addWidget(m1)
+        mx.addWidget(m2)
+        self.mcp_lbl = QLabel("")
+        self.mcp_lbl.setObjectName("Secondary")
+        self.mcp_lbl.setWordWrap(True)
+        self.mcp_lbl.hide()
+        mcp_conn = QWidget()
+        mcl = QVBoxLayout(mcp_conn)
+        mcl.setContentsMargins(0, 0, 0, 6)
+        mcl.setSpacing(4)
+        mcl.addWidget(_row(t("mcp_connect"), mx, t("mcp_connect_sub")))
+        mcl.addWidget(self.mcp_lbl)
+
+        sw_upd = ToggleSwitch(prefs.get("check_updates", True))
+        sw_upd.toggled.connect(lambda v: prefs.set("check_updates", v))
         self.upd_lbl = QLabel("")
         self.upd_lbl.setObjectName("Secondary")
         self.upd_lbl.setOpenExternalLinks(True)
         ub = QPushButton(t("check_now"))
         ub.setObjectName("Pill")
         ub.clicked.connect(self._check_now)
+        upd_row = QWidget()
+        ux = QHBoxLayout(upd_row)
+        ux.setContentsMargins(0, 10, 0, 10)
         ux.addWidget(self.upd_lbl, 1)
         ux.addWidget(ub)
-        lay.addLayout(ux)
 
-        # --- Künye
-        section(t("about"))
-        lay.addWidget(self._about_box())
-        lay.addStretch(1)
+        about_wrap = QWidget()
+        al = QVBoxLayout(about_wrap)
+        al.setContentsMargins(0, 8, 0, 12)
+        al.addWidget(self._about_box())
 
-        foot = QHBoxLayout()
-        foot.setContentsMargins(20, 10, 20, 16)
+        p_about = _make_page(t("prefs_ai_about"), [
+            _group_label(t("mcp_section")),
+            _card(_row(t("mcp_enable"), sw_mcp, t("mcp_enable_sub")),
+                  _row(t("mcp_write"), cw, t("mcp_write_sub")), mcp_conn),
+            _group_label(t("updates")),
+            _card(_row(t("check_updates"), sw_upd, t("check_updates_sub")), upd_row),
+            _group_label(t("about")),
+            _card(about_wrap),
+        ])
+
+        pages = [
+            (t("appearance"), p_appear),
+            (t("behavior"), p_behav),
+            (t("prefs_keys"), p_keys),
+            (t("prefs_files"), p_files),
+            (t("prefs_ai_about"), p_about),
+        ]
+        for idx, (label, pg) in enumerate(pages):
+            self.stack.addWidget(pg)
+            b = QPushButton(label)
+            b.setObjectName("PrefsNavBtn")
+            b.setCheckable(True)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.clicked.connect(lambda _=False, i=idx: self.stack.setCurrentIndex(i))
+            self.nav_group.addButton(b, idx)
+            nlay.addWidget(b)
+            if idx == 0:
+                b.setChecked(True)
+        nlay.addStretch(1)
+
+        body.addWidget(nav)
+        body.addWidget(self.stack, 1)
+        outer.addLayout(body, 1)
+
+        foot_w = QWidget(self)
+        foot_w.setObjectName("PrefsFoot")
+        foot_w.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        foot = QHBoxLayout(foot_w)
+        foot.setContentsMargins(16, 10, 20, 12)
         bh = QPushButton(t("controls"))
         bh.setObjectName("Flat")
         bh.clicked.connect(lambda: HelpDialog(self).exec())
@@ -462,7 +547,7 @@ class PrefsDialog(ThemedDialog):
         ok.setObjectName("Primary")
         ok.clicked.connect(self.accept)
         foot.addWidget(ok)
-        outer.addLayout(foot)
+        outer.addWidget(foot_w)
 
     def _mcp_desktop(self):
         from .mcpapp import add_to_claude_desktop

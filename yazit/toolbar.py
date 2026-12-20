@@ -516,11 +516,12 @@ class ToolBar(QWidget):
     def paintEvent(self, e):
         if self.docked:
             return
+        from .theme import fluent_style
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         path = QPainterPath()
-        rad = min(r.width(), r.height()) / 2
+        rad = 10.0 if fluent_style() else min(r.width(), r.height()) / 2
         path.addRoundedRect(r, rad, rad)
         p.fillPath(path, qcolor("dock"))
         p.setPen(QPen(qcolor("divider"), 1))
