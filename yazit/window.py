@@ -567,6 +567,7 @@ class MainWindow(QMainWindow):
     def changeEvent(self, e):
         if e.type() == e.Type.WindowStateChange:
             self.titlebar.set_maximized(self.isMaximized())
+            QTimer.singleShot(0, self._apply_corners)
         super().changeEvent(e)
 
     def _restore_geometry(self):
@@ -614,6 +615,7 @@ class MainWindow(QMainWindow):
     def showEvent(self, e):
         super().showEvent(e)
         self._apply_native_frame()
+        self._apply_corners()
         hwnd = int(self.winId())
         if getattr(self, "_ident_hwnd", None) != hwnd:  # görev çubuğunda "Python" değil "yazıt" + logo
             from .winident import apply_to_window
@@ -636,6 +638,16 @@ class MainWindow(QMainWindow):
                 user32.SetWindowPos(hwnd, None, 0, 0, 0, 0, 0x0002 | 0x0001 | 0x0004 | 0x0010 | 0x0020)
         except Exception:
             pass
+
+    def _apply_corners(self):
+        """Windows 11'de pencere köşelerini yuvarlak yapar (kamug ile aynı; tam ekranda köşeli, ekranı kaplayınca
+        Windows kendisi düzleştirir). Windows 10'da bu öznitelik yok, çağrı sessizce başarısız olur."""
+        try:
+            pref = ctypes.c_int(1 if self.isFullScreen() else 2)   # DWMWCP_DONOTROUND / DWMWCP_ROUND
+            return ctypes.windll.dwmapi.DwmSetWindowAttribute(int(self.winId()), 33, ctypes.byref(pref),
+                                                              ctypes.sizeof(pref)) == 0
+        except Exception:
+            return False
 
     def nativeEvent(self, event_type, message):
         try:
