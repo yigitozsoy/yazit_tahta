@@ -5,13 +5,14 @@ Enter bitir · Shift+Enter yeni satır (\\\\) · Esc vazgeç."""
 import re
 
 from PyQt6.QtCore import Qt, QSize, QTimer, pyqtSignal
-from PyQt6.QtGui import QFont, QIcon, QPainter, QPainterPath, QPen, QTextCursor
+from PyQt6.QtGui import QFont, QIcon, QTextCursor
 from PyQt6.QtWidgets import (QFrame, QVBoxLayout, QHBoxLayout, QPlainTextEdit, QToolButton, QLabel, QGridLayout,
                              QWidget, QStackedWidget, QButtonGroup, QCompleter, QScrollArea, QSizePolicy)
 
 from . import mathtex
+from .glass import paint_glass
 from .i18n import t
-from .theme import pal, qcolor
+from .theme import pal
 from .widgets import IconButton
 
 CURSOR = "‸"      # parçacıkta imlecin konacağı yer
@@ -459,11 +460,4 @@ class FormulaPanel(QFrame):
         super().keyPressEvent(e)
 
     def paintEvent(self, e):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = self.rect().toRectF().adjusted(0.5, 0.5, -0.5, -0.5)
-        path = QPainterPath()
-        path.addRoundedRect(r, 14, 14)
-        p.fillPath(path, qcolor("dock"))
-        p.setPen(QPen(qcolor("divider"), 1))
-        p.drawPath(path)
+        paint_glass(self, e, self.board, 14)

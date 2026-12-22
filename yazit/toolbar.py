@@ -1,13 +1,14 @@
 """Yüzen araç çubuğu: araçlar, renkler, kalınlık, geri al / yinele (+ isteğe bağlı ek düğmeler).
 Konumu değiştirilebilir: alt / üst (yatay) ya da sol / sağ (dikey). Boş yerinden tutup bir kenara sürükle,
 sağ tıkla ya da Seçenekler'den seç."""
-from PyQt6.QtCore import Qt, QRectF, QPointF, QPoint, QSize, QObject, pyqtSignal
+from PyQt6.QtCore import Qt, QPointF, QPoint, QSize, QObject, pyqtSignal
 from PyQt6.QtGui import QPainter, QColor, QPen, QPainterPath, QConicalGradient, QBrush
 from PyQt6.QtWidgets import QWidget, QBoxLayout, QAbstractButton, QMenu, QColorDialog, QToolTip
 
 from . import icons
 from . import items as I
 from .config import prefs
+from .glass import paint_glass
 from .i18n import t
 from .theme import theme, qcolor, color as tcolor
 from .tools import state, COLORS, COLOR_NAMES, SHAPES, BASIC_SHAPES, add_eng_menu, ICON, BRUSHES, BRUSH_ICON, ERASER_MODES, tool_key
@@ -516,16 +517,7 @@ class ToolBar(QWidget):
     def paintEvent(self, e):
         if self.docked:
             return
-        from .theme import fluent_style
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        path = QPainterPath()
-        rad = 10.0 if fluent_style() else min(r.width(), r.height()) / 2
-        path.addRoundedRect(r, rad, rad)
-        p.fillPath(path, qcolor("dock"))
-        p.setPen(QPen(qcolor("divider"), 1))
-        p.drawPath(path)
+        paint_glass(self, e, self.board_fn(), 14)
 
     def sizeHint(self):
         return self.layout().sizeHint() if self.layout() else QSize(600, 48)

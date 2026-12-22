@@ -314,6 +314,9 @@ class PrefsDialog(ThemedDialog):
 
         # --- 2. Davranış
         from .tools import TOOL_ORDER, tool_keys, set_tool_key, reset_tool_keys, state as tstate
+        from .smooth import LEVELS
+        c_sm = _combo([(v, t("smooth_" + v)) for v in LEVELS], prefs.get("mouse_smooth", "normal"))
+        c_sm.currentIndexChanged.connect(lambda: prefs.set("mouse_smooth", c_sm.currentData()))
         sw_tt = ToggleSwitch(prefs.get("type_to_text", False))
         sw_tt.toggled.connect(lambda v: prefs.set("type_to_text", v))
         sw_eng = ToggleSwitch(prefs.get("eng_shapes", False))
@@ -333,6 +336,7 @@ class PrefsDialog(ThemedDialog):
         sw_au.toggled.connect(self._autostart)
         p_behav = _make_page(t("behavior"), [
             _card(
+                _row(t("smooth"), c_sm, t("smooth_sub")),
                 _row(t("type_to_text"), sw_tt, t("type_to_text_sub")),
                 _row(t("eng_shapes_opt"), sw_eng, t("eng_shapes_sub")),
                 _row(t("wheel"), c2, t("wheel_sub")),

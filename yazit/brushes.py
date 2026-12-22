@@ -36,7 +36,8 @@ def _texture(color: QColor, kind):
 
 
 def polylines(it):
-    return [list(pg) for pg in it.path().toSubpathPolygons()]
+    # noktalar kopyalanır: listedekiler çokgenin belleğini gösterir, çokgen silinince rastgele yerlere sıçrardı
+    return [[QPointF(q.x(), q.y()) for q in pg] for pg in it.path().toSubpathPolygons()]
 
 
 def extent(it):

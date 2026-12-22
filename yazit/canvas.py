@@ -25,6 +25,7 @@ from . import items as I
 from . import icons
 from . import arrange as A
 from . import engshapes
+from . import smooth
 from .config import prefs, NOTE_EXTS, is_note_file
 from .i18n import t
 from .theme import theme, qcolor, color as tcolor
@@ -337,6 +338,36 @@ def ring_cursor(diam, col: QColor, fill=False, alpha=255):
     return cur
 
 
+def pen_cursor(diam, col: QColor, alpha=255):
+    """Kalem ucu: tam çizilecek kalınlıkta nokta. Çevresinde yalnızca zıt renkte ince bir hale var
+    (kendi renginde bir zeminde kaybolmasın); ucu olduğundan kalın gösteren halka yok."""
+    d = max(2.5, min(110.0, round(diam * 2) / 2))
+    key = ("pen", d, col.name(), alpha)
+    if key in _cursor_cache:
+        return _cursor_cache[key]
+    app = QGuiApplication.instance()
+    dpr = app.devicePixelRatio() if app else 1.0
+    c = int(math.ceil(d / 2)) + 3
+    pm = QPixmap(int(math.ceil(2 * c * dpr)), int(math.ceil(2 * c * dpr)))
+    pm.setDevicePixelRatio(dpr)
+    pm.fill(Qt.GlobalColor.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    halo = QColor(0, 0, 0, 130) if col.lightness() > 127 else QColor(255, 255, 255, 170)
+    p.setPen(QPen(halo, 0.8))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawEllipse(QPointF(c, c), d / 2 + 0.4, d / 2 + 0.4)
+    fc = QColor(col)
+    fc.setAlpha(alpha)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(fc)
+    p.drawEllipse(QPointF(c, c), d / 2, d / 2)
+    p.end()
+    cur = QCursor(pm, c, c)
+    _cursor_cache[key] = cur
+    return cur
+
+
 BOX_SHAPES = engshapes.BOX
 
 
@@ -389,6 +420,7 @@ class Board(QGraphicsView):
         self._mode = None          # draw | shape | pan | erase | select | laser | textclick
         self._mode_btn = None
         self._cur = None
+        self._smooth = None        # çizim yumuşatma (smooth.Smoother); kapalıysa None
         self._start = None
         self._last_view = None
         self._last_scene = None
@@ -722,8 +754,7 @@ class Board(QGraphicsView):
         z = self.zoom()
         if tool in ("pen", "hl"):
             c = I.ink(state.color)
-            self.viewport().setCursor(ring_cursor(state.width_for(tool) * z, c, fill=True,
-                                                  alpha=105 if tool == "hl" else 255))
+            self.viewport().setCursor(pen_cursor(state.width_for(tool) * z, c, 105 if tool == "hl" else 255))
         elif tool == "eraser":
             self.viewport().setCursor(ring_cursor(state.eraser_size, QColor("#ffffff")))
         elif tool in ("picker", "fill"):
@@ -801,6 +832,10 @@ class Board(QGraphicsView):
         if not self.viewport().rect().contains(pos):
             pos = self.viewport().rect().center()
         return self.mapToScene(pos)
+
+    def _scene_f(self, posf):
+        """Fare konumunu tam piksele yuvarlamadan sahneye çevirir (ölçekli ekranda daha ince)."""
+        return self.viewportTransform().inverted()[0].map(QPointF(posf))
 
     # ============================================================ fare
     def mousePressEvent(self, e):
@@ -950,7 +985,10 @@ class Board(QGraphicsView):
                 self.new_text(sp)
             return
         if tool in ("pen", "hl"):
+            sp = self._scene_f(e.position())
             it = I.StrokeItem(tool, state.color, state.width_for(tool), [sp])
+            sg = smooth.sigma()
+            self._smooth = smooth.Smoother(sp.x(), sp.y(), sg, self.zoom()) if sg else None
             I.set_dash(it, state.dash)
             if tool == "pen":
                 I.set_brush(it, state.brush)
@@ -1005,6 +1043,12 @@ class Board(QGraphicsView):
                 pts[which] = lp
                 it.set_points(pts)
             self.viewport().update()
+            return
+        if m == "draw" and self._smooth is not None:
+            f = self._scene_f(e.position())
+            if self._smooth.add(f.x(), f.y()):
+                new, tail = self._smooth.live()
+                self._cur.live([QPointF(*q) for q in new], [QPointF(*q) for q in tail])
             return
         if m == "draw":
             if (pos - self._last_view).manhattanLength() >= 2:
@@ -1113,7 +1157,15 @@ class Board(QGraphicsView):
             self._update_cursor()
         elif m == "draw":
             it = self._cur
-            it.finish(self.zoom())
+            sm, self._smooth = self._smooth, None
+            if sm is not None:
+                if len(sm.raw) > 1:         # bıraktığı nokta da çizilsin (tek tık nokta kalır)
+                    f = self._scene_f(e.position())
+                    sm.add(f.x(), f.y())
+                it.pts = [QPointF(*q) for q in sm.final()]
+                it.finish(self.zoom(), 0.2)
+            else:
+                it.finish(self.zoom())
             self.push(AddCmd(self.scene(), [it], "draw"))
             self._last_dot = (it, time.monotonic()) if len(it.pts) <= 2 else None
         elif m == "shape":

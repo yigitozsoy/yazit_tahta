@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLa
 
 from .canvas import Board, render_scene
 from .config import prefs, snapshot_dir
+from .glass import GlassBox
 from .i18n import t
 from . import items as I
 from .tools import state, DRAW_TOOLS
@@ -57,10 +58,10 @@ class BoardArea(QWidget):
         self.hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.hint.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.hint.setText(t("empty_hint"))
-        self.zoom_box = QWidget(self)
+        self.zoom_box = GlassBox(self.board, 10, self)
         zl = QHBoxLayout(self.zoom_box)
-        zl.setContentsMargins(0, 0, 0, 0)
-        zl.setSpacing(4)
+        zl.setContentsMargins(3, 3, 3, 3)
+        zl.setSpacing(2)
         self.btn_fit = IconButton("fit", t("fit_all") + " (Home)", 34, 18)
         self.btn_fit.clicked.connect(self.board.fit_all)
         self.zoom_chip = QPushButton("100%")

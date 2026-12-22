@@ -8,8 +8,8 @@ from PyQt6.QtWidgets import QWidget, QHBoxLayout, QSlider, QLabel, QVBoxLayout
 from . import items as I
 from . import pixels as P
 from .config import prefs
+from .glass import paint_glass
 from .i18n import t
-from .theme import qcolor
 from .widgets import IconButton
 
 TOOLS = ("wand", "lasso", "erase", "restore")
@@ -325,11 +325,4 @@ class RetouchBar(QWidget):
         self.raise_()
 
     def paintEvent(self, e):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        path = QPainterPath()
-        path.addRoundedRect(r, r.height() / 2, r.height() / 2)
-        p.fillPath(path, qcolor("dock"))
-        p.setPen(QPen(qcolor("divider"), 1))
-        p.drawPath(path)
+        paint_glass(self, e, self.board, 14)

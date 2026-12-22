@@ -407,6 +407,13 @@ S = {
                        "Shift+1–7 renkleri seçer.",
                        "Single keys that pick tools. Click and press a key to change (Backspace: clear). "
                        "Shift+1–7 picks colors."),
+    "smooth": ("Çizgi yumuşatma", "Line smoothing"),
+    "smooth_sub": ("Kalemle çizerken fare titremesini alır. Güçlü: uzun eğriler kolaylaşır, küçük harfler yuvarlanır.",
+                   "Removes mouse jitter while drawing. Strong: long curves get easier, small letters get rounder."),
+    "smooth_off": ("Kapalı", "Off"),
+    "smooth_light": ("Hafif", "Light"),
+    "smooth_normal": ("Normal", "Normal"),
+    "smooth_strong": ("Güçlü", "Strong"),
     "type_to_text": ("Harfe basınca yazı başlasın", "Start typing when a letter is pressed"),
     "type_to_text_sub": ("Açıksa harfe basmak, Enter ya da boş yere çift tık imlecin yerinde yazı açar. "
                          "Kapalıyken yazı yalnızca Yazı aracıyla (7) açılır.",

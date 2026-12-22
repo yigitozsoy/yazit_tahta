@@ -127,6 +127,7 @@ DEFAULTS = {
     "tool": "pen",
     "color": "auto",
     "width": 2.5,
+    "mouse_smooth": "normal",       # çizim yumuşatma: off | light | normal | strong (smooth.py)
     "last_shape": "arrow",
     "eng_shapes": False,      # şekil menüsünde mühendislik şekilleri (Seçenekler)
     "custom_color": "#b0b0b0",

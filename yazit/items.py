@@ -133,6 +133,7 @@ class StrokeItem(QGraphicsPathItem):
         self.var = None           # mühendislik şekli seçeneği (kanat profilinde NACA kodu; kayıtta "v")
         self.bend = None          # çizgi / ok bükülmesi: eğrinin ortasından geçtiği yerel nokta (kayıtta "bd")
         self._bc = None
+        self._live = None         # canlı çizimde kesinleşen yol (live)
         self.setFlags(FLAGS)
         self.apply_style()
         self.rebuild(smooth=True)
@@ -160,13 +161,27 @@ class StrokeItem(QGraphicsPathItem):
             path.lineTo(p)
         self.setPath(path)
 
+    def live(self, new, tail):
+        """Yumuşatılmış canlı çizim (smooth.Smoother.live): kesinleşen noktalar + imlece uzanan geçici kuyruk."""
+        if self._live is None:
+            self._live = QPainterPath(self.pts[0])
+        for p in new:
+            self._live.lineTo(p)
+        self.pts.extend(new)
+        path = QPainterPath(self._live)
+        for p in tail:
+            path.lineTo(p)
+        self._bc = None           # nokta sayısı aynı kalsa da yol değişti
+        self.setPath(path)
+
     def set_points(self, pts):
         self.pts = list(pts)
         self.rebuild()
 
-    def finish(self, zoom=1.0):
+    def finish(self, zoom=1.0, eps=0.35):
+        self._live = self._bc = None
         if self.kind in ("pen", "hl") and len(self.pts) > 2:
-            self.pts = simplify(self.pts, 0.35 / max(zoom, 0.05))
+            self.pts = simplify(self.pts, eps / max(zoom, 0.05))
         self.rebuild(smooth=True)
 
     def rebuild(self, smooth=True):

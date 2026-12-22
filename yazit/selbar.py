@@ -2,11 +2,10 @@
 Hizala / dağıt, diz (yan yana, alt alta, ızgara, çember), grupla, katman sırası, kilitle, sil.
 Menülerin içeriğini Board kurar; aynı menüler sağ tık menüsünde de kullanılır."""
 from PyQt6.QtCore import Qt, QRectF, QPoint, QRect
-from PyQt6.QtGui import QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import QWidget, QHBoxLayout, QMenu
 
+from .glass import paint_glass
 from .i18n import t
-from .theme import qcolor
 from .widgets import IconButton
 
 
@@ -137,13 +136,4 @@ class SelectionBar(QWidget):
         self.raise_()
 
     def paintEvent(self, e):
-        from .theme import fluent_style
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        path = QPainterPath()
-        rad = 8.0 if fluent_style() else r.height() / 2
-        path.addRoundedRect(r, rad, rad)
-        p.fillPath(path, qcolor("dock"))
-        p.setPen(QPen(qcolor("divider"), 1))
-        p.drawPath(path)
+        paint_glass(self, e, self.board, 12)

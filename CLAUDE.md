@@ -1,3 +1,7 @@
+> **Ortak hafıza:** Çalışma tarzı, tasarım zevki ve iş akışı kuralları `C:\Users\yigit\Documents\bilig\AGENTS.md` dosyasında (tek kaynak, tüm hesaplar ve Gemini için).
+> İşe başlarken onu ve `C:\Users\yigit\Documents\bilig\20 Projeler\Uygulamalar\yazıt\DEVIR.md` dosyasını oku; kullanıcı "devret" deyince DEVIR.md'nin en üstüne kayıt ekle.
+> Uygulamalar `C:\Users\yigit\OneDrive\Desktop\apps\<ad>` altında.
+
 # yazıt — Claude için proje notları
 
 **yazıt** (ASCII biçimi `yazit`), **tamga** ailesinin not uygulaması, kamug'un
@@ -15,11 +19,11 @@ kuralları burada da geçerli: Türkçe, sade varsayılanlar, gri vurgu, mor yok
   (kurulum masaüstüne / Başlat'a "yazıt alıntı" kısayolu koyar, simgesi `assets/snip.ico`, `packaging/make_logo.py` üretir)
 - Python 3.14 · PyQt6 · pypdfium2 (araştırma modunun PDF okuyucusu; pakette `collect_all`, selfcheck 4 = pdfium yok)
 - MCP testi: `python tests/mcp_test.py` (28 adım, offscreen, her zaman güvenli).
-- Test: `python tests/smoke_test.py` (175 adım, gerçek 2 sn'lik ffmpeg kaydı ve gerçek OCR dahil; gerçek arayüz; `--shots KLASÖR` ekran görüntüsü alır).
+- Test: `python tests/smoke_test.py` (179 adım, gerçek 2 sn'lik ffmpeg kaydı ve gerçek OCR dahil; gerçek arayüz; `--shots KLASÖR` ekran görüntüsü alır).
   Dikkat: kayıt adımları ekranın sol üst köşesini gdigrab ile gerçekten kaydeder ve global kısayol kaydeder; kullanıcı
   çalışırken çalıştırma — yalnızca ilgili bölümü offscreen bir sürücü betiğiyle (QT_QPA_PLATFORM=offscreen, geçici LOCALAPPDATA) dene
   PowerShell'de Türkçe çıktı için `$env:PYTHONIOENCODING="utf-8"`.
-- Lint: `python -m pyflakes yazit tests` temiz olmalı.
+- Lint: `python -m pyflakes yazit tests` temiz olmalı. Çizim / cam adımları tek başına: smoke `draw_steps(d)`.
 - Derleme: `powershell -ExecutionPolicy Bypass -File packaging\build.ps1` → `build\dist\yazit\yazit.exe` (PyInstaller,
   ffmpeg dahil) + `build\installer\yazit-setup-X.exe` (Inno Setup 6, yönetici izni istemez) + taşınabilir zip.
   Paket denetimi: `yazit.exe --selfcheck` (0 = tamam). Kurulum çalışan yazıt'ı `yazit.exe --quit` ile kapatır;
@@ -68,6 +72,8 @@ yazit/
   window.py           ana pencere (çerçevesiz, Windows Snap — kamug ile aynı nativeEvent kodu)
   canvas.py           Board (QGraphicsView): araçlar, fare/klavye, silgi, geri al komutları, render_scene,
                       hizala/diz/grupla/kilit/katman sırası, akıllı kılavuz (drawForeground), seçim çubuğu yerleşimi
+  smooth.py           çizim yumuşatma (saf hesap, iki yönlü Gauss; prefs mouse_smooth off | light | normal | strong)
+  glass.py            "liquid glass" yüzey: paint_glass (araç / seçim / rötuş / formül çubuğu), GlassBox (yakınlaştırma)
   arrange.py          saf geometri: hizala, eşit dağıt, yan yana/alt alta/ızgara/çember, akıllı kılavuz payı
   macui.py            Mac görünümü (prefs ui_style windows | mac): TrafficLights, ToolStrip (başlıktaki araçlar),
                       OptionsBar (seçili araca göre satır), StatusBar, Segmented; bus.changed → MainWindow.apply_ui_style
@@ -167,6 +173,12 @@ Alıntı / PNG: Resimler\yazit. Video: Videolar\yazit (`video_dir`).
   kaydeder ("Inter Thin" …): listede dosya başına tek ana aile (`fonts._main_family`), diğer adlar sistem listesinden
   çıkarılır (`_app_names`). Gömülü yazı tipleri Google Fonts / OFL (lisanslar assets/fonts/licenses). Gatwick
   (Pangram Pangram) ticari: repoya konmaz, kullanıcı "Yazı tipi ekle" ile ekler.
+- **Çizim yumuşatma**: `Board._smooth` (Smoother) kalem / fosforluda; konum `_scene_f` ile yuvarlanmadan alınır,
+  canlı çizim `StrokeItem.live(kesinleşen, kuyruk)`, bırakınca `final()` + simplify. İki yönlü süzgeç: gecikme yok,
+  uçlar birebir. Seçenekler › Davranış › Çizgi yumuşatma. Kalem imleci `pen_cursor`: gerçek kalınlıkta nokta (en az 2,5 px).
+- **Cam yüzey**: çubuk her boyandığında arkasındaki sahne 1/4 boyutta çizilip bulanıklaştırılır; tek yüzey işlevi
+  `glass.paint_glass` (yeni yüzen çubuk da bunu kullansın). Ekrana çizde arka plan okunamaz → neredeyse opak "dock".
+- **Alıntı simgesi**: `make_logo.lasso_mask` (tek çizgi kement + köşede küçük harf; 24 pikselden küçükte harf yok).
 - **Silgi (1.4)**: state.eraser_mode "part" (varsayılan; `items.cut_stroke` yolu düzleştirip silginin değdiği
   noktaları atar, kalan parçalar yeni kalem çizgisi; şekiller de kalem çizgisine döner) | "object". Sağ tık her zaman
   nesne siler. Bir sürüklemede çıkarılan / eklenen → tek ReplaceCmd. Boyut state.eraser_size (ekran pikseli, 4–160),

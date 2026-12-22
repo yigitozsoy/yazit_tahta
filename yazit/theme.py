@@ -174,11 +174,16 @@ def fluent_stylesheet(c, dark) -> str:
     ctrl_hover = "rgba(255,255,255,0.095)" if dark else "rgba(249,249,249,0.55)"
     ctrl_border = "rgba(255,255,255,0.08)" if dark else "rgba(0,0,0,0.08)"
     card_bg = "#272727" if dark else "#fafafa"
+    # cam çubuktaki seçili araç: saydam dolgu + ince kenar (glass.py)
+    glass_on = "rgba(255,255,255,0.15)" if dark else "rgba(0,0,0,0.08)"
+    glass_edge = "rgba(255,255,255,0.14)" if dark else "rgba(0,0,0,0.05)"
     return f"""
 * {{ font-size: 12px; }}
 #TitleBar {{ background: {c['bg']}; border: none; }}
 #Wordmark {{ font-size: 13px; font-weight: 600; letter-spacing: 0px; }}
-QToolButton#IconBtn, QPushButton#IconBtn, QToolButton#ToolBtn {{ border-radius: 4px; }}
+QToolButton#IconBtn, QPushButton#IconBtn {{ border-radius: 4px; }}
+QToolButton#ToolBtn {{ border-radius: 9px; border: 1px solid transparent; }}
+QToolButton#ToolBtn:checked {{ background: {glass_on}; border: 1px solid {glass_edge}; }}
 QToolButton#IconBtn:pressed, QPushButton#IconBtn:pressed {{ background: {c['pressed']}; }}
 QLineEdit#NoteTitle {{
     background: transparent; border: 1px solid transparent; border-radius: 4px;
@@ -221,10 +226,10 @@ QPushButton#Chip {{
 QPushButton#Chip:hover {{ background: {ctrl_hover}; }}
 QPushButton#Chip:checked {{ background: {c['selected']}; color: {c['text']}; font-weight: 600; }}
 QPushButton#StatusZoomBtn {{
-    background: {ctrl}; color: {c['text']}; border: 1px solid {ctrl_border};
-    border-radius: 4px; padding: 0px 8px; height: 26px; font-size: 12px; font-weight: 400;
+    background: transparent; color: {c['text']}; border: none;
+    border-radius: 7px; padding: 0px 8px; height: 26px; font-size: 12px; font-weight: 400;
 }}
-QPushButton#StatusZoomBtn:hover {{ background: {ctrl_hover}; }}
+QPushButton#StatusZoomBtn:hover {{ background: {c['hover']}; }}
 QPushButton#StatusZoomBtn:pressed {{ background: {c['pressed']}; }}
 QPushButton#Pill {{
     border-radius: 4px; padding: 0px 11px; height: 32px; font-size: 12px; font-weight: 400;

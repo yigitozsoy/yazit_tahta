@@ -259,9 +259,70 @@ def console_steps(d):
          ok and not prefs.get("dev_mode") and not con.is_open())
 
 
+def draw_steps(d):
+    """Çizim yumuşatma, kalem ucu imleci, cam çubuk. Tek başına da çağrılabilir (offscreen)."""
+    import random
+    from yazit.canvas import pen_cursor
+    from yazit.config import prefs
+    from yazit.tools import state
+    win = d.win
+    win.set_research_mode(False)
+    win.new_note()
+    pump()
+    b, vp = win.board, win.board.viewport()
+    state.set_tool("pen")
+    state.set_brush("pen")
+    before = prefs.get("mouse_smooth")
+    rnd = random.Random(5)
+    pts = [QPoint(200 + i * 3, 300 + rnd.choice((-2, -1, 0, 1, 2))) for i in range(100)]
+    rough, ends = {}, True
+    for lv in ("off", "light", "normal", "strong"):
+        prefs.set("mouse_smooth", lv)
+        old = set(b.scene().content_items())
+        drag(vp, pts)
+        it = (set(b.scene().content_items()) - old).pop()
+        y0 = b.mapToScene(QPoint(0, 300)).y()
+        path = it.path()
+        ys = [path.pointAtPercent(k / 200).y() - y0 for k in range(10, 191)]
+        rough[lv] = math.sqrt(sum(y * y for y in ys) / len(ys))
+        for q, v in ((it.pts[0], pts[0]), (it.pts[-1], pts[-1])):
+            w = b.mapToScene(v)
+            ends = ends and math.hypot(q.x() - w.x(), q.y() - w.y()) < 1.5
+    step("çizim yumuşatma: düzey arttıkça titreme azalır, çizgi basılan yerde başlar ve imleçte biter",
+         ends and rough["off"] > rough["light"] > rough["normal"] > rough["strong"] and rough["normal"] < rough["off"] * 0.65)
+    prefs.set("mouse_smooth", "normal")
+    old = set(b.scene().content_items())
+    r = 40
+    c = [QPoint(600 + round(r * math.cos(a / 10)), 300 + round(r * math.sin(a / 10))) for a in range(64)]
+    drag(vp, c)
+    it = (set(b.scene().content_items()) - old).pop()
+    mid = b.mapToScene(QPoint(600, 300))
+    rs = [math.hypot(q.x() - mid.x(), q.y() - mid.y()) for q in it.pts]
+    n = len(b.scene().content_items())
+    click(vp, QPoint(700, 420), L)
+    step("çizim yumuşatma: daire küçülmez, tek tık nokta bırakır",
+         min(rs) > r - 2 and max(rs) < r + 2 and len(b.scene().content_items()) == n + 1)
+    prefs.set("mouse_smooth", before)
+    sz = pen_cursor(2.5, QColor("#ffffff")).pixmap().toImage()
+    dots = [x for x in range(sz.width()) for y in range(sz.height())
+            if sz.pixelColor(x, y).alpha() > 100 and sz.pixelColor(x, y).lightness() > 127]
+    step("kalem imleci çizeceği kalınlıkta (2,5 px → en çok 4 px)", dots and
+         (max(dots) - min(dots) + 1) / sz.devicePixelRatio() <= 4)
+    tb = win.area.toolbar
+    img = QImage(vp.width(), 400, QImage.Format.Format_RGB32)
+    empty = tb.grab().toImage().pixelColor(tb.width() // 2, 4).lightness()
+    img.fill(QColor("#ff0000"))
+    at = vp.mapFromGlobal(tb.mapToGlobal(tb.rect().center()))
+    b.insert_image(img, b.mapToScene(at), 1.0, select=False)
+    pump()
+    col = tb.grab().toImage().pixelColor(tb.width() // 2, 4)
+    step("cam araç çubuğu arkasındaki rengi gösterir", empty < 90 and col.red() > col.blue() + 20)
+    b.undo()
+
+
 def main():
     from yazit.config import prefs
-    for n in ("capture", "annotate", "note", "record"):
+    for n in ("capture", "capture_alt", "shot", "annotate", "note", "record"):
         prefs.set("hotkey_" + n, "")  # testte gerçek kısayolları kapmayalım
     prefs.set("video_dir", os.path.join(TMP, "videos"))
     prefs.set("record_mic", "")
@@ -1962,6 +2023,7 @@ def main():
          and not is_newer("1.0.9", "1.1.0") and parse_version("v2") == (2, 0, 0))
 
     console_steps(d)
+    draw_steps(d)
 
     win.quit_app()
     pump()
